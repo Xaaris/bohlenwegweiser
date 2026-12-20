@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,
@@ -18,7 +18,7 @@
     }
   },
   "files": {
-    "includes": ["**", "!dist", "!public/boardwalks.json"]
+    "includes": ["**", "!dist", "!public/boardwalks.json", "!.playwright-mcp"]
   },
   "overrides": [
     {
