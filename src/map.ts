@@ -83,6 +83,14 @@ export class BoardwalkMap {
     // Leaflet fires moveend for zooms too, so this covers both.
     this.map.on("moveend", callbacks.onViewChange);
 
+    if (typeof ResizeObserver !== "undefined") {
+      const resizeObserver = new ResizeObserver(() => {
+        this.map.invalidateSize({ animate: false, debounceMoveend: true });
+      });
+      resizeObserver.observe(this.map.getContainer());
+      this.map.on("unload", () => resizeObserver.disconnect());
+    }
+
     this.onGroupClick = callbacks.onGroupClick;
   }
 
