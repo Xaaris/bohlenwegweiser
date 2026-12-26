@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "data": "go run ./tools/build-dataset",
+    "data": "CGO_ENABLED=0 go run ./tools/build-dataset",
     "typecheck": "tsc --noEmit",
     "lint": "biome check --error-on-warnings .",
     "fix": "biome check --write .",

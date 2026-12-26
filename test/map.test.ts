@@ -5,23 +5,37 @@ const leaflet = vi.hoisted(() => {
   const map = {
     setView: vi.fn(),
     getContainer: vi.fn(() => container),
+    fitBounds: vi.fn(),
     invalidateSize: vi.fn(),
     on: vi.fn(),
   };
+  const line = {
+    bindTooltip: vi.fn(),
+    on: vi.fn(),
+    addTo: vi.fn(),
+    getElement: vi.fn(),
+    setStyle: vi.fn(),
+    bringToFront: vi.fn(),
+  };
+  const paddedBounds = {};
+  const bounds = { pad: vi.fn(() => paddedBounds) };
 
-  return { container, map };
+  return { container, map, line, bounds, paddedBounds };
 });
 
 vi.mock("leaflet", () => ({
   default: {
     map: vi.fn(() => leaflet.map),
     layerGroup: vi.fn(() => ({ addTo: vi.fn(), clearLayers: vi.fn() })),
+    polyline: vi.fn(() => leaflet.line),
+    latLngBounds: vi.fn(() => leaflet.bounds),
     tileLayer: vi.fn(() => ({ addTo: vi.fn().mockReturnThis(), on: vi.fn() })),
     control: { scale: vi.fn(() => ({ addTo: vi.fn() })) },
   },
 }));
 
 import { BoardwalkMap } from "../src/map.js";
+import type { Group } from "../src/types.js";
 
 let resizeCallback: ResizeObserverCallback | undefined;
 let resizeObserver: TestResizeObserver;
@@ -58,6 +72,55 @@ describe("BoardwalkMap container resizing", () => {
     leaflet.map.setView.mockReturnValue(leaflet.map);
     leaflet.map.getContainer.mockReturnValue(leaflet.container as HTMLElement);
     vi.stubGlobal("ResizeObserver", TestResizeObserver);
+  });
+
+  describe("BoardwalkMap groups", () => {
+    const group: Group = {
+      id: "1",
+      title: "<img src=x onerror=alert(1)>",
+      kind: "boardwalk",
+      composition: ["boardwalk"],
+      lengthM: 100,
+      bounds: { minLat: 0, minLon: 0, maxLat: 1, maxLon: 1 },
+      tagSummary: [],
+      ways: [
+        {
+          id: 1,
+          groupId: 1,
+          tags: {},
+          points: [{ lat: 0, lon: 0 }],
+          lengthM: 100,
+          kind: "boardwalk",
+        },
+      ],
+    };
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("renders untrusted names as text rather than HTML", () => {
+      const tooltip = { textContent: "" };
+      vi.stubGlobal("document", { createElement: vi.fn(() => tooltip) });
+      leaflet.map.setView.mockReturnValue(leaflet.map);
+      createMap().draw([group]);
+
+      expect(tooltip.textContent).toContain(group.title);
+      expect(leaflet.line.bindTooltip).toHaveBeenCalledWith(tooltip, { sticky: true });
+    });
+
+    it("fits selected groups above the mobile sheet", () => {
+      vi.stubGlobal("document", { createElement: vi.fn(() => ({ textContent: "" })) });
+      const map = createMap();
+      map.draw([group]);
+
+      map.select(group.id, true, 400);
+
+      expect(leaflet.map.fitBounds).toHaveBeenCalledWith(leaflet.paddedBounds, {
+        maxZoom: 16,
+        paddingBottomRight: [0, 400],
+      });
+    });
   });
 
   afterEach(() => {

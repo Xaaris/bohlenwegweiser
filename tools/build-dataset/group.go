@@ -17,9 +17,8 @@ import "math"
 
 // Vertices closer than this count as the same junction.
 //
-// `out tags geom` returns no node ids, so distance is all we have. 20 m already
-// accounts for 69% of all joins (median 5.41 m); widening it risks chaining
-// parallel boardwalks that merely run near each other.
+// 20 m already accounts for 69% of joins in the Germany data (median 5.41 m);
+// widening it risks chaining parallel boardwalks that merely run near each other.
 const joinDistanceM = 20.0
 
 const earthRadiusM = 6371008.8
@@ -87,15 +86,19 @@ func groupAndFilter(ways []outWay, minLengthM float64) ([]outWay, int) {
 // networks split. Direction is ignored on purpose: a branch meeting a path at a
 // right angle is still the same network, so there is no angle test.
 //
-// Vertices are indexed in a grid whose cells are two join distances wide, so two
-// vertices within joinDistanceM always land in the same or an adjacent cell. That
-// keeps this near-linear in the 48,000 ways instead of comparing all pairs.
+// The grid uses Earth-centred coordinates, so longitude cells do not shrink
+// towards the poles. Nearby vertices always occupy the same or adjacent cells.
 func connectedComponents(ways []outWay) [][]int {
-	const cellSize = (joinDistanceM * 2) / 111_320 // degrees
-
-	type cell struct{ lat, lon int }
+	const cellSize = joinDistanceM * 2
+	type cell struct{ x, y, z int }
 	cellOf := func(p [2]float64) cell {
-		return cell{int(math.Floor(p[0] / cellSize)), int(math.Floor(p[1] / cellSize))}
+		lat, lon := p[0]*math.Pi/180, p[1]*math.Pi/180
+		r := earthRadiusM * math.Cos(lat)
+		return cell{
+			int(math.Floor(r * math.Cos(lon) / cellSize)),
+			int(math.Floor(r * math.Sin(lon) / cellSize)),
+			int(math.Floor(earthRadiusM * math.Sin(lat) / cellSize)),
+		}
 	}
 
 	// Which way each indexed vertex belongs to, and where it is. Storing the point
@@ -143,19 +146,16 @@ func connectedComponents(ways []outWay) [][]int {
 	for i := range ways {
 		for _, p := range ways[i].G {
 			c := cellOf(p)
-			// The point's own cell and the eight around it.
-			for dLat := -1; dLat <= 1; dLat++ {
-				for dLon := -1; dLon <= 1; dLon++ {
-					for _, v := range grid[cell{c.lat + dLat, c.lon + dLon}] {
-						if v.way <= i {
-							continue
-						}
-						// Already joined, so the distance does not matter.
-						if find(v.way) == find(i) {
-							continue
-						}
-						if distance(p, v.point) <= joinDistanceM {
-							union(i, v.way)
+			for dx := -1; dx <= 1; dx++ {
+				for dy := -1; dy <= 1; dy++ {
+					for dz := -1; dz <= 1; dz++ {
+						for _, v := range grid[cell{c.x + dx, c.y + dy, c.z + dz}] {
+							if v.way <= i || find(v.way) == find(i) {
+								continue
+							}
+							if distance(p, v.point) <= joinDistanceM {
+								union(i, v.way)
+							}
 						}
 					}
 				}

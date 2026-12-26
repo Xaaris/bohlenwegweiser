@@ -144,12 +144,12 @@ export class BoardwalkMap {
     this.map.setView(shifted, zoom);
   }
 
-  fitTo(bounds: Bounds, maxZoom = 15): void {
+  fitTo(bounds: Bounds, maxZoom = 15, offsetY = 0): void {
     this.map.fitBounds(
       L.latLngBounds([bounds.minLat, bounds.minLon], [bounds.maxLat, bounds.maxLon]).pad(
         0.1,
       ),
-      { maxZoom },
+      { maxZoom, paddingBottomRight: [0, offsetY] },
     );
   }
 
@@ -167,10 +167,9 @@ export class BoardwalkMap {
 
         // A tooltip has room for a word and needs no legend, which is why the
         // kind is named here rather than encoded in the line colour.
-        line.bindTooltip(
-          `${group.title} · ${KIND_LABELS[group.kind]} · ${formatDistance(group.lengthM)}`,
-          { sticky: true },
-        );
+        const tooltip = document.createElement("span");
+        tooltip.textContent = `${group.title} · ${KIND_LABELS[group.kind]} · ${formatDistance(group.lengthM)}`;
+        line.bindTooltip(tooltip, { sticky: true });
         line.on("click", (event) => {
           L.DomEvent.stopPropagation(event);
           this.onGroupClick(group.id);
@@ -192,7 +191,7 @@ export class BoardwalkMap {
   }
 
   /** Highlights one group, optionally zooming to it. */
-  select(groupId: string | null, zoomTo = false): void {
+  select(groupId: string | null, zoomTo = false, offsetY = 0): void {
     for (const [id, { layers }] of this.lines) {
       const style = id === groupId ? SELECTED_STYLE : LINE_STYLE;
       for (const layer of layers) {
@@ -202,6 +201,6 @@ export class BoardwalkMap {
     }
 
     const selected = groupId ? this.lines.get(groupId) : undefined;
-    if (selected && zoomTo) this.fitTo(selected.group.bounds, 16);
+    if (selected && zoomTo) this.fitTo(selected.group.bounds, 16, offsetY);
   }
 }

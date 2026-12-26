@@ -32,9 +32,9 @@ export const TILE_ATTRIBUTION =
   '&copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a>, ' +
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
 
-/** Initial view: roughly all of Germany. */
-export const DEFAULT_CENTER = { lat: 51.1657, lon: 10.4515 };
-export const DEFAULT_ZOOM = 6;
+/** Initial view: central Europe. */
+export const DEFAULT_CENTER = { lat: 54, lon: 10 };
+export const DEFAULT_ZOOM = 4;
 export const DEFAULT_MIN_LENGTH_M = 50;
 
 /**

@@ -137,6 +137,29 @@ func TestGroupAndFilterIgnoresDistantWays(t *testing.T) {
 	}
 }
 
+func TestGroupAndFilterJoinsAtHighLatitude(t *testing.T) {
+	const lat, lon = 75.0, 8.0001
+	ways := []outWay{
+		testWayAt(1, boardwalk, offset(lat, lon, 0, 0), offset(lat, lon, 30, 0)),
+		testWayAt(2, boardwalk, offset(lat, lon, 0, 18), offset(lat, lon, 30, 18)),
+		testWayAt(3, boardwalk, offset(lat, lon, 0, 100), offset(lat, lon, 30, 100)),
+	}
+
+	kept, groups := groupAndFilter(ways, 25)
+	if len(kept) != 3 || groups != 2 {
+		t.Fatalf("got %d ways in %d groups, want 3 ways in 2 groups", len(kept), groups)
+	}
+	for _, way := range kept {
+		want := int64(1)
+		if way.I == 3 {
+			want = 3
+		}
+		if groupIDOf(way) != want {
+			t.Errorf("way %d has group %d, want %d", way.I, groupIDOf(way), want)
+		}
+	}
+}
+
 // The group id must be the smallest member id and must not depend on input
 // order: Go randomises map iteration, so anything derived from it would rewrite
 // public/boardwalks.json on every rebuild.

@@ -24,3 +24,5 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: go test ./...
+        env:
+          CGO_ENABLED: "0"
