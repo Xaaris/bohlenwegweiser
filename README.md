@@ -9,8 +9,9 @@ data. Pan and zoom the map; everything in view is drawn and listed.
 
 Live at <https://xaaris.github.io/bohlenwegweiser/>.
 
-Searching runs entirely in the browser against a prebuilt dataset of all
-boardwalks in Germany, so it updates as you move.
+Searching runs entirely in the browser against a prebuilt OpenStreetMap dataset.
+The refresh builds it from Geofabrik's Europe extract; results depend on OSM
+coverage and the tags used by local mappers.
 
 ## Getting started
 
@@ -31,39 +32,42 @@ rather than opening `index.html` directly.
 
 ## Commands
 
-| Command             | What it does                        |
-| ------------------- | ----------------------------------- |
-| `npm run dev`       | Dev server with hot reload          |
-| `npm run build`     | Type-check, then build into `dist/` |
-| `npm run preview`   | Serve the built output locally      |
-| `npm test`          | Run the tests                       |
-| `npm run typecheck` | Type-check only                     |
-| `npm run lint`      | Lint and check formatting (Biome)   |
-| `npm run fix`       | Auto-fix lint and formatting issues |
-| `npm run check`     | Type-check, lint and test together  |
-| `npm run data`      | Rebuild the dataset from Overpass   |
+| Command             | What it does                                |
+| ------------------- | ------------------------------------------- |
+| `npm run dev`       | Dev server with hot reload                  |
+| `npm run build`     | Type-check, then build into `dist/`         |
+| `npm run preview`   | Serve the built output locally              |
+| `npm test`          | Run the tests                               |
+| `npm run typecheck` | Type-check only                             |
+| `npm run lint`      | Lint and check formatting (Biome)           |
+| `npm run fix`       | Auto-fix lint and formatting issues         |
+| `npm run check`     | Type-check, lint and test together          |
+| `npm run data`      | Rebuild the dataset from the Europe extract |
 
 ## Updating the data
 
 ```sh
-npm run data          # or: go run ./tools/build-dataset
+npm run data
 ```
 
-This queries Overpass once for the whole of Germany and rewrites
-`public/boardwalks.json`. It takes one to two minutes; Overpass is doing real
-work. Run it whenever you want fresh data.
+This streams the same Geofabrik Europe PBF twice: once to find candidate ways,
+once to resolve their nodes. The extract is over 30 GB, so the refresh transfers
+over 60 GB and can take a long time. It does not keep the extract on disk.
+Every area follows the same selection and grouping rules before the builder
+writes `public/boardwalks.json` atomically. The source boundary is Geofabrik's
+Europe extract, not a country list; it does not include Spain's Canary Islands.
 
 A GitHub Actions workflow (`.github/workflows/refresh-data.yml`) also does this
-every Sunday at 03:00 UTC, when Overpass is quietest in Europe, and can be
-started by hand from the Actions tab. It commits the result to `main` and then
-asks `deploy.yml` to publish, because a push made with `GITHUB_TOKEN` does not
-trigger other workflows by itself.
+every Sunday at 03:00 UTC and can be started by hand from the Actions tab.
+It commits the result to `main` and asks `deploy.yml` to publish, because a
+push made with `GITHUB_TOKEN` does not trigger other workflows by itself.
 
-Three things keep a bad run from shipping. The builder already refuses an
-Overpass remark or an empty response; the workflow additionally refuses a
-dataset that lost more than 5% of its ways, which is what a truncated response
-looks like; and because the builder sorts by way id, an unchanged week produces
-a byte-identical file, so there is no commit and no deploy.
+The builder checks that both passes use the same source ETag and resumes
+interrupted downloads with a snapshot-pinned byte range. It rejects missing
+nodes and empty output, and only replaces the output on success. The workflow
+checks the source timestamp and approximate extent and refuses a drop of more
+than 5% in the number of ways. A concurrent change to `main` causes the push to
+fail rather than publishing data built with outdated code.
 
 The 5% floor is well clear of real movement. Rebuilt two weeks after the
 committed file, the dataset went from 15,728 ways to 15,797 — a change of
@@ -80,16 +84,14 @@ legible once the run's logs expire.
 GitHub disables a scheduled workflow after 60 days without repository activity.
 If the data stops refreshing, look there first.
 
-Useful flags while working on the builder:
+To work offline with a previously downloaded extract:
 
 ```sh
-go run ./tools/build-dataset -save raw.json    # keep the raw Overpass response
-go run ./tools/build-dataset -from raw.json    # rebuild from it, no network
+CGO_ENABLED=0 go run ./tools/build-dataset -from /path/to/europe.osm.pbf
 ```
 
-To cover a different region, change `bbox` in `tools/build-dataset/main.go`.
-
-Needs Go 1.26 or newer. There are no dependencies beyond the standard library.
+Needs Go 1.27 or newer and the Go modules in `go.mod`. `CGO_ENABLED=0` uses the
+pure-Go PBF decoder.
 
 ## How it works
 
@@ -109,7 +111,7 @@ Plus `tools/build-dataset/`, which produces the dataset and decides both what
 counts as a boardwalk and which ways belong together.
 
 The data flow is: `boardwalks.json` → `parseWays` → `groupWays` →
-`groupsInBounds` → render. Grouping happens once for the whole country, the
+`groupsInBounds` → render. Grouping happens once over the whole extract, the
 viewport filter runs on finished groups.
 
 ### Why a prebuilt dataset
@@ -119,9 +121,9 @@ that took a median of 2.9 s, ranging from 0.6 s to a timeout, because public
 instances are shared and their load is unpredictable. Racing two mirrors helped
 but did not fix it.
 
-All boardwalk candidates in Germany come to 51,000 ways. After dropping paths
-under 25 m the file holds 15,728 ways at 0.57 MB gzipped — small enough to ship
-as a static file.
+For the previous Germany-only dataset, after dropping paths under 25 m the file
+held 15,728 ways at 0.57 MB gzipped. The 25 December 2026 Europe snapshot has
+89,889 ways in 45,010 groups and is 3.79 MB gzipped.
 
 The dataset is as old as the last rebuild. For boardwalks that is fine.
 
@@ -129,10 +131,10 @@ The dataset is as old as the last rebuild. For boardwalks that is fine.
 
 Nothing shorter than 25 m is shipped, so the length filter starts there. A 20 m
 plank across a ditch is not something anyone travels to see, and leaving them out
-halved the download: 1.26 MB to 0.54 MB gzipped.
+halved the earlier Germany download: 1.26 MB to 0.54 MB gzipped.
 
 The filter has to run on assembled groups, not on individual ways. Measured on
-the real data: the median OSM way is 10 m long and **81% are under 25 m**,
+the earlier Germany data: the median OSM way is 10 m long and **81% are under 25 m**,
 because paths get split into many short segments. Filtering ways individually
 would have deleted 725 boardwalks that are over 25 m once joined, losing 60.7 km
 of real path.
@@ -145,7 +147,7 @@ ways by that field and never decides adjacency itself.
 
 This used to be a second implementation of the same union-find over endpoint
 distances, in `src/boardwalks.ts`, that had to be kept in step with `group.go` by
-hand. Shipping the id instead:
+hand. On the earlier Germany dataset, shipping the id instead:
 
 - removes the duplication — the union-find over vertex distances now exists only
   in Go;
@@ -173,18 +175,19 @@ length as the map moved and could split into two cards. Measured on
 reported 1590 m, and at one clipping it appeared as two entries. Since the length
 is the only sort key, the list order moved with the map too.
 
-The cost went the right way. Assembling all 15,728 ways into groups measures
-10 ms, once, inside the loading indicator; the per-pan work drops from re-grouping
+In the earlier Germany dataset, assembling all 15,728 ways into groups measured
+10 ms, once, inside the loading indicator; the per-pan work dropped from re-grouping
 (0.5 ms in a village, 1.4 ms over Hamburg) to a bounding-box test per group at
-0.1 ms. First load measured 95–119 ms before and about 167 ms after. The map draws
+0.1 ms. First load measured 95–119 ms before and about 167 ms after. The map drew
 the same number of lines either way — 1016 over Hamburg at zoom 9 — because a
 group is only drawn when its box is in view.
 
-Outside the covered region the app says so instead of "no boardwalks here" —
-that would claim OSM has none, when really the dataset just stops at the border.
+Outside the extract's bounding box the app says so. Inside it, the bounding
+box does not prove complete coverage, so empty results refer only to the
+loaded data.
 
 Below zoom 9 nothing is drawn and the map says so (`MIN_ZOOM_FOR_RESULTS` in
-`src/config.ts`). Measured over Hamburg, the densest area:
+`src/config.ts`). Measured over Hamburg, the densest area in the Germany data:
 
 | zoom | lines drawn | blocking |
 | ---- | ----------- | -------- |
@@ -210,8 +213,7 @@ of these apply:
 
 Three of those tags match almost nothing in Germany — `boardwalk=yes` and
 `footway=boardwalk` match zero ways, `surface=boardwalk` matches 4. They stay
-anyway: the covered region is one variable (`bbox`), and those tags are used
-elsewhere, so removing them would quietly break the first wider rebuild.
+because those tags are used elsewhere.
 
 Ways must also be a footpath (`highway=footway`, `path`, ...) or a
 `man_made=pier`, which filters out wooden driveways and terraces.
@@ -238,14 +240,12 @@ is the stronger signal and it is kept.
 Deciding _whether_ a way qualifies happens only in `tools/build-dataset`. The
 browser used to repeat those checks as a safety net, but measured against the
 real file they dropped 0 of 15,256 ways — a second copy to keep in sync for no
-effect. It now only labels what the builder shipped. Across the whole dataset
-that is 15,665 high, 4 medium and 8 low — the 8 being the name-only ways with no
-surface tag.
+effect. It now only labels what the builder shipped.
 
 ### Not everything is a Bohlenweg
 
-The app used to label every result "Bohlenweg". Counting the shipped groups, most
-of them are not one:
+The app used to label every result "Bohlenweg". In the earlier Germany dataset,
+most groups were not one:
 
 | kind          | label        | groups | median length |
 | ------------- | ------------ | ------ | ------------- |
@@ -325,15 +325,10 @@ the median way is 29 m, which is 5 px at zoom 14.
 
 ### Which names count
 
-Two lists drive the name half of the search, and they work differently:
-
-- `boardwalkNames` builds the Overpass query and matches names **exactly**
-- `nameFragments` filters the response and matches **substrings**
-
-So a word has to be in **both** to have any effect. The exact matching is not an
-oversight: `way["name"="Bohlenweg"]` uses an index, while a regex over all of
-Germany makes Overpass pick a far slower plan (1 s versus 30 s+). A way called
-_Holzbohlenweg_ is therefore never fetched by name, only by its tags.
+The builder checks `nameFragments` as case-insensitive substrings throughout the
+extract. Most fragments are German or English: a locally named way without a
+recognised explicit tag may be missed. Geographic coverage does not mean
+complete detection in every language.
 
 The rule for adding a word is that it must name the **structure**, not the
 setting. _Bohle_, _Bretter_, _Planke_, _Knüppel_ and _Steg_ describe planks, logs
@@ -424,15 +419,15 @@ Two things make this work without further configuration:
 - `base: "./"` in `vite.config.ts`, so assets resolve relative to the page. The
   usual failure mode for project pages is absolute `/assets/...` paths, which
   404 under a subpath.
-- GitHub Pages serves JSON gzipped, so the 2.7 MB dataset goes over the wire at
-  0.57 MB. Verified against a live Pages site: `content-encoding: gzip`.
+- GitHub Pages serves JSON gzipped. The previous 2.7 MB Germany dataset went over
+  the wire at 0.57 MB (`content-encoding: gzip`).
 
-Pages limits are 1 GB per site and 100 GB of traffic per month, both far above
-what this needs. The deploy workflow runs `npm run check` first, so a failing
-test blocks publication.
+Pages limits are 1 GB per site and 100 GB of traffic per month; check the
+Europe-wide file size and traffic against those limits. The deploy workflow runs
+`npm run check` first, so a failing test blocks publication.
 
 Updating the map data is separate: run `npm run data` locally and commit
-`public/boardwalks.json`. The workflow does not query Overpass.
+`public/boardwalks.json`. The deployment workflow does not rebuild the data.
 
 ## Still missing for a public site
 

@@ -1,9 +1,8 @@
 /**
  * Loading and searching the prebuilt dataset.
  *
- * All of Germany is about 0.5 MB gzipped, so the browser downloads it once and
- * filters in memory rather than querying Overpass per search — which measured a
- * median of 2.9 s with regular timeouts, public instances being shared.
+ * The browser downloads the static dataset once and filters it in memory
+ * rather than querying a public service on every map move.
  *
  * Rebuild the file with: go run ./tools/build-dataset
  */

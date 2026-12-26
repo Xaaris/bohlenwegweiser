@@ -27,7 +27,7 @@ const state = {
   /**
    * Every group in the dataset, assembled once.
    *
-   * Grouping the whole country up front rather than per viewport is what keeps a
+   * Grouping the whole dataset up front rather than per viewport is what keeps a
    * group's length and identity stable while panning; see boardwalks.ts.
    */
   allGroups: [] as Group[],
@@ -176,7 +176,7 @@ function locationErrorMessage(error: unknown): string {
  *
  * Called on every pan and zoom. The dataset is fetched and grouped on the first
  * call and both are kept, so a later call is only a box test per group —
- * measured under 1 ms for the whole country.
+ * measured under 1 ms for the previous Germany dataset.
  */
 async function refresh(): Promise<void> {
   const revision = ++state.refreshRevision;
@@ -242,7 +242,7 @@ function applyFilter(): void {
 
 function select(groupId: string, zoomTo: boolean): void {
   state.selectedId = groupId;
-  map.select(groupId, zoomTo);
+  map.select(groupId, zoomTo, hiddenMapHeight());
   render();
 }
 
@@ -384,9 +384,9 @@ function emptyReason(): string {
   if (state.dataset && !isCovered(state.dataset, map.center)) {
     // Outside the dataset's region there is nothing to say about boardwalks, so
     // "none here" would claim more than we know.
-    return "Dieser Bereich liegt außerhalb der Daten (nur Deutschland).";
+    return "Dieser Bereich liegt außerhalb des Datengebiets.";
   }
-  return "Hier sind keine Bohlenwege verzeichnet.";
+  return "In den geladenen Daten sind hier keine Bohlenwege verzeichnet.";
 }
 
 /** Puts the current result count into the status line. */
