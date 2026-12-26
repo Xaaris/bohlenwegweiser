@@ -15,12 +15,9 @@
     <div class="shell">
       <main class="map-wrap">
         <div id="map"></div>
-        <!-- aria-hidden on both: the status line already says the same thing. -->
+        <!-- aria-hidden on this: the status line already says the same thing. -->
         <div id="mapBusy" class="map-busy" aria-hidden="true" hidden>
           Lade Wegedaten …
-        </div>
-        <div id="zoomHint" class="zoom-hint" aria-hidden="true" hidden>
-          Hineinzoomen, um Bohlenwege zu sehen
         </div>
         <!-- Announced, unlike the two above: nothing else in the UI reports a tile
              failure, so aria-hidden would drop it entirely. -->

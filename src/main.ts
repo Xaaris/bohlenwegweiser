@@ -7,7 +7,13 @@
 
 import "./styles.css";
 
-import { groupsInBounds, groupWays, KIND_LABELS, parseWays } from "./boardwalks.js";
+import {
+  clusterGroups,
+  groupsInBounds,
+  groupWays,
+  KIND_LABELS,
+  parseWays,
+} from "./boardwalks.js";
 import {
   DEFAULT_MIN_LENGTH_M,
   MAX_LIST_ITEMS,
@@ -36,6 +42,8 @@ const state = {
   /** Groups currently shown, after the filter. */
   visible: [] as Group[],
   selectedId: null as string | null,
+  /** Groups counted in the bubbles while zoomed out; 0 when zoomed in. */
+  clusteredTotal: 0,
   /** Lets a newer viewport invalidate the results of an older refresh. */
   refreshRevision: 0,
 };
@@ -46,7 +54,6 @@ const el = {
   status: byId<HTMLParagraphElement>("status"),
   results: byId<HTMLOListElement>("results"),
   mapBusy: byId<HTMLDivElement>("mapBusy"),
-  zoomHint: byId<HTMLDivElement>("zoomHint"),
   tileHint: byId<HTMLDivElement>("tileHint"),
   panel: bySelector<HTMLElement>(".panel"),
   sheetToggle: byId<HTMLButtonElement>("sheetToggle"),
@@ -69,6 +76,8 @@ function bySelector<T extends Element>(selector: string): T {
 const map = new BoardwalkMap("map", {
   onViewChange: () => void refresh(),
   onGroupClick: (id) => select(id, false),
+  onClusterClick: (bounds) =>
+    map.fitTo(bounds, MIN_ZOOM_FOR_RESULTS + 1, hiddenMapHeight()),
   // Only the base map is gone; the boardwalks are local and still drawn.
   onTileError: () => {
     el.tileHint.hidden = false;
@@ -83,6 +92,10 @@ el.minLength.addEventListener("change", () => {
   // Clamped, because the dataset contains nothing shorter: the builder filtered
   // those out. A lower value here would just promise results that cannot exist.
   state.minLengthM = Math.max(MIN_LENGTH_M, Number(el.minLength.value));
+  if (map.zoom < MIN_ZOOM_FOR_RESULTS) {
+    void refresh();
+    return;
+  }
   applyFilter();
   reportCount();
 });
@@ -181,18 +194,6 @@ function locationErrorMessage(error: unknown): string {
 async function refresh(): Promise<void> {
   const revision = ++state.refreshRevision;
 
-  if (map.zoom < MIN_ZOOM_FOR_RESULTS) {
-    state.groups = [];
-    state.selectedId = null;
-    applyFilter();
-    el.zoomHint.hidden = false;
-    el.mapBusy.hidden = true;
-    reportCount();
-    return;
-  }
-
-  el.zoomHint.hidden = true;
-
   if (!state.dataset) {
     el.mapBusy.hidden = false;
     setStatus("Lade Wegedaten …", "busy");
@@ -219,6 +220,22 @@ async function refresh(): Promise<void> {
     }
   }
 
+  if (map.zoom < MIN_ZOOM_FOR_RESULTS) {
+    // Counts instead of lines: drawing every way this far out stalls the UI (see
+    // MIN_ZOOM_FOR_RESULTS), and a count says more than a smear of overlapping lines.
+    const long = state.allGroups.filter((group) => group.lengthM >= state.minLengthM);
+    const clusters = clusterGroups(long, map.bounds, map.zoom);
+    state.clusteredTotal = clusters.reduce((sum, cluster) => sum + cluster.count, 0);
+    state.groups = [];
+    state.selectedId = null;
+    state.visible = [];
+    map.drawClusters(clusters);
+    render();
+    reportCount();
+    return;
+  }
+
+  state.clusteredTotal = 0;
   state.groups = groupsInBounds(state.allGroups, map.bounds);
   applyFilter();
   reportCount();
@@ -375,8 +392,9 @@ function setStatus(
  * two cannot contradict each other.
  */
 function emptyReason(): string {
-  if (map.zoom < MIN_ZOOM_FOR_RESULTS) {
-    return "Hineinzoomen, um Bohlenwege zu sehen.";
+  if (state.clusteredTotal > 0) {
+    const label = state.clusteredTotal === 1 ? "Weg" : "Wege";
+    return `${state.clusteredTotal} ${label} in dieser Ansicht. Hineinzoomen für Details.`;
   }
   if (state.groups.length > 0) {
     return "Keine Treffer über der Mindestlänge. Mindestlänge verringern.";

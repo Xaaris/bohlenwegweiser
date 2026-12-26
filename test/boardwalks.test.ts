@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  clusterGroups,
   compositionOf,
   groupsInBounds,
   groupWays,
@@ -488,5 +489,31 @@ describe("groupsInBounds", () => {
     expect(groupsInBounds([], { minLat: 52, minLon: 7, maxLat: 54, maxLon: 9 })).toEqual(
       [],
     );
+  });
+});
+
+describe("clusterGroups", () => {
+  const world = { minLat: -80, minLon: -180, maxLat: 80, maxLon: 180 };
+  const tag = { highway: "footway", surface: "wood" };
+  const groups = groupWays(
+    parseWays([
+      way(1, tag, line(53.5, 10.0, 100)),
+      way(2, tag, line(53.5001, 10.0001, 100)),
+      way(3, tag, line(48.1, 11.5, 100)),
+    ]),
+  );
+
+  it("counts nearby groups together and omits empty cells", () => {
+    const clusters = clusterGroups(groups, world, 6);
+    expect(clusters.map((c) => c.count).sort()).toEqual([1, 2]);
+  });
+
+  it("splits cells as the zoom grows", () => {
+    expect(clusterGroups(groups, world, 20)).toHaveLength(3);
+  });
+
+  it("ignores groups outside the viewport", () => {
+    const hamburg = { minLat: 53, minLon: 9, maxLat: 54, maxLon: 11 };
+    expect(clusterGroups(groups, hamburg, 6).map((c) => c.count)).toEqual([2]);
   });
 });

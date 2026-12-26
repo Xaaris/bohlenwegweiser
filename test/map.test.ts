@@ -53,6 +53,7 @@ class TestResizeObserver {
 const callbacks = {
   onViewChange: vi.fn(),
   onGroupClick: vi.fn(),
+  onClusterClick: vi.fn(),
   onTileError: vi.fn(),
 };
 

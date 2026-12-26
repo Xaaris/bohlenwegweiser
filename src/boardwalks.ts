@@ -17,9 +17,9 @@
  * and buckets by the shipped group id.
  */
 
-import { MIN_KIND_SHARE } from "./config.js";
+import { CLUSTER_CELL_PX, MIN_KIND_SHARE } from "./config.js";
 import { boundsOf, boundsOverlap, lineLength } from "./geo.js";
-import type { Bounds, Group, Kind, RawWay, Tags, Way } from "./types.js";
+import type { Bounds, Cluster, Group, Kind, RawWay, Tags, Way } from "./types.js";
 
 /**
  * What kind of wooden structure a way is.
@@ -99,6 +99,70 @@ export function groupWays(ways: Way[]): Group[] {
  */
 export function groupsInBounds(groups: Group[], bounds: Bounds): Group[] {
   return groups.filter((group) => boundsOverlap(group.bounds, bounds));
+}
+
+const TILE_PX = 256;
+
+/** Web Mercator pixel position at `zoom`, so cells are square on the map. */
+function project(lat: number, lon: number, zoom: number): { x: number; y: number } {
+  const scale = TILE_PX * 2 ** zoom;
+  const sin = Math.sin((Math.max(-85.05, Math.min(85.05, lat)) * Math.PI) / 180);
+  return {
+    x: ((lon + 180) / 360) * scale,
+    y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale,
+  };
+}
+
+/**
+ * Counts groups per grid cell, for the zoomed-out view.
+ *
+ * A group is counted once, in the cell holding the centre of its bounds, so the
+ * counts add up to the number of groups. Cells are CLUSTER_CELL_PX on screen at
+ * this zoom, and only cells with a group exist: sea and unmapped land get no
+ * bubble. `bounds` of a cluster covers its members, so zooming to it shows them.
+ */
+export function clusterGroups(
+  groups: Group[],
+  viewport: Bounds,
+  zoom: number,
+): Cluster[] {
+  const cells = new Map<string, Cluster & { sumLat: number; sumLon: number }>();
+
+  for (const group of groups) {
+    const b = group.bounds;
+    if (!boundsOverlap(b, viewport)) continue;
+
+    const lat = (b.minLat + b.maxLat) / 2;
+    const lon = (b.minLon + b.maxLon) / 2;
+    const { x, y } = project(lat, lon, zoom);
+    const key = `${Math.floor(x / CLUSTER_CELL_PX)}:${Math.floor(y / CLUSTER_CELL_PX)}`;
+
+    const cell = cells.get(key);
+    if (cell) {
+      cell.count += 1;
+      cell.sumLat += lat;
+      cell.sumLon += lon;
+      cell.bounds = {
+        minLat: Math.min(cell.bounds.minLat, b.minLat),
+        minLon: Math.min(cell.bounds.minLon, b.minLon),
+        maxLat: Math.max(cell.bounds.maxLat, b.maxLat),
+        maxLon: Math.max(cell.bounds.maxLon, b.maxLon),
+      };
+    } else {
+      cells.set(key, {
+        count: 1,
+        center: { lat, lon },
+        bounds: { ...b },
+        sumLat: lat,
+        sumLon: lon,
+      });
+    }
+  }
+
+  return [...cells.values()].map(({ sumLat, sumLon, ...cluster }) => ({
+    ...cluster,
+    center: { lat: sumLat / cluster.count, lon: sumLon / cluster.count },
+  }));
 }
 
 function toGroup(ways: Way[]): Group {

@@ -84,3 +84,12 @@ export type Group = {
   /** Compact `key=value` list shown on the result card. */
   tagSummary: string[];
 };
+
+/** Paths summarised as one count bubble when zoomed out. */
+export type Cluster = {
+  count: number;
+  /** Mean of the members' centres; where the bubble sits. */
+  center: Point;
+  /** Union of the members' bounds. */
+  bounds: Bounds;
+};

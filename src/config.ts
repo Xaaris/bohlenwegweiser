@@ -46,7 +46,7 @@ export const DEFAULT_MIN_LENGTH_M = 50;
 export const MIN_LENGTH_M = 25;
 
 /**
- * Below this zoom level nothing is drawn.
+ * Below this zoom level individual paths are not drawn; counts per grid cell are.
  *
  * Measured over Hamburg, the densest area, drawing every way in view:
  *
@@ -58,6 +58,15 @@ export const MIN_LENGTH_M = 25;
  * overlap into noise, which makes them useless to look at anyway.
  */
 export const MIN_ZOOM_FOR_RESULTS = 9;
+
+/**
+ * Side of a count-bubble grid cell on screen, in pixels.
+ *
+ * Cells are fixed in screen size, so their geographic size halves with every zoom
+ * level and the number of bubbles in view stays roughly constant. Bubbles top out
+ * at about 55 px, so neighbours cannot overlap, and Europe stays around 40 bubbles.
+ */
+export const CLUSTER_CELL_PX = 110;
 
 /**
  * Most result cards to put in the sidebar. The map draws everything in view;

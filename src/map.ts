@@ -11,7 +11,7 @@ import "leaflet/dist/leaflet.css";
 import { KIND_LABELS } from "./boardwalks.js";
 import { DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION, TILE_URL } from "./config.js";
 import { formatDistance } from "./geo.js";
-import type { Bounds, Group, Point } from "./types.js";
+import type { Bounds, Cluster, Group, Point } from "./types.js";
 
 /* One colour for every result, the logo's wood brown.
  *
@@ -36,6 +36,7 @@ export type MapCallbacks = {
   /** Fires after any pan or zoom, and once on startup. */
   onViewChange: () => void;
   onGroupClick: (groupId: string) => void;
+  onClusterClick: (bounds: Bounds) => void;
   /**
    * Fires once when base tiles stop loading — provider down, or a 429 once the
    * free quota is gone. Once, not per tile: they all fail together.
@@ -52,6 +53,7 @@ export type MapCallbacks = {
 export class BoardwalkMap {
   private map: L.Map;
   private resultLayer = L.layerGroup();
+  private clusterLayer = L.layerGroup();
   private lines = new Map<string, { group: Group; layers: L.Polyline[] }>();
 
   constructor(containerId: string, callbacks: MapCallbacks) {
@@ -79,6 +81,7 @@ export class BoardwalkMap {
 
     L.control.scale({ imperial: false }).addTo(this.map);
     this.resultLayer.addTo(this.map);
+    this.clusterLayer.addTo(this.map);
 
     // Leaflet fires moveend for zooms too, so this covers both.
     this.map.on("moveend", callbacks.onViewChange);
@@ -92,9 +95,11 @@ export class BoardwalkMap {
     }
 
     this.onGroupClick = callbacks.onGroupClick;
+    this.onClusterClick = callbacks.onClusterClick;
   }
 
   private onGroupClick: (groupId: string) => void;
+  private onClusterClick: (bounds: Bounds) => void;
 
   get zoom(): number {
     return this.map.getZoom();
@@ -153,8 +158,35 @@ export class BoardwalkMap {
     );
   }
 
+  /** Replaces all drawn results with count bubbles; used when zoomed out. */
+  drawClusters(clusters: Cluster[]): void {
+    this.resultLayer.clearLayers();
+    this.clusterLayer.clearLayers();
+    this.lines.clear();
+
+    for (const cluster of clusters) {
+      // Diameter grows with the log of the count, so 1 and 3000 are both legible.
+      const size = Math.round(26 + 8 * Math.log10(cluster.count));
+      const label = `${cluster.count} ${cluster.count === 1 ? "Weg" : "Wege"}`;
+      const icon = L.divIcon({
+        className: "cluster",
+        html: `<span>${cluster.count}</span>`,
+        iconSize: [size, size],
+      });
+      const marker = L.marker([cluster.center.lat, cluster.center.lon], {
+        icon,
+        title: `${label}, hineinzoomen`,
+        alt: label,
+        keyboard: true,
+      });
+      marker.on("click", () => this.onClusterClick(cluster.bounds));
+      marker.addTo(this.clusterLayer);
+    }
+  }
+
   /** Replaces all drawn results. */
   draw(groups: Group[]): void {
+    this.clusterLayer.clearLayers();
     this.resultLayer.clearLayers();
     this.lines.clear();
 

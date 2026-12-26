@@ -186,8 +186,11 @@ Outside the extract's bounding box the app says so. Inside it, the bounding
 box does not prove complete coverage, so empty results refer only to the
 loaded data.
 
-Below zoom 9 nothing is drawn and the map says so (`MIN_ZOOM_FOR_RESULTS` in
-`src/config.ts`). Measured over Hamburg, the densest area in the Germany data:
+Below zoom 9 no paths are drawn; the map shows one count bubble per grid cell
+instead (`clusterGroups`, cells of `CLUSTER_CELL_PX` on screen, so they halve per
+zoom level), and clicking one zooms to its paths. Empty cells get no bubble, so
+sea and uncovered regions show the extent of the data. The threshold is
+`MIN_ZOOM_FOR_RESULTS` in `src/config.ts`. Measured over Hamburg, the densest area in the Germany data:
 
 | zoom | lines drawn | blocking |
 | ---- | ----------- | -------- |

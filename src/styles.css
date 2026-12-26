@@ -387,31 +387,26 @@ select {
   }
 }
 
-/* Shown while zoomed out too far to draw anything. Centred rather than at the
- * top, because it explains why the map looks empty. */
+/* Count bubbles shown while zoomed out too far to draw paths. Leaflet sizes the
+ * icon box inline; the span only centres the number. */
 
-.zoom-hint {
-  position: absolute;
-  z-index: 500;
-  top: 50%;
-  left: 50%;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 11px 20px;
-  color: var(--ink);
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 8px 20px rgba(23, 32, 24, 0.18);
-  font-size: 0.94rem;
+/* .leaflet-marker-icon sets display:block with equal specificity, so the extra
+ * class is what makes the grid centring win. */
+.cluster.leaflet-marker-icon {
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(83, 45, 20, 0.82);
+  box-shadow: 0 1px 4px rgba(23, 32, 24, 0.35);
+  font-size: 0.78rem;
   font-weight: 700;
-  text-align: center;
-  transform: translate(-50%, -50%);
+  line-height: 1;
+  cursor: pointer;
 }
 
-.zoom-hint[hidden] {
-  display: none;
-}
-
-/* Says why the base map is blank. Top, not centred like .zoom-hint, because the
+/* Says why the base map is blank. Top, not centred, because the
  * boardwalks are still drawn and a centred badge would cover them. */
 
 .tile-hint {
