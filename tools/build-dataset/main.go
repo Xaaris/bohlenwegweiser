@@ -75,10 +75,12 @@ var relevantHighways = []string{
 	"footway", "path", "cycleway", "bridleway", "pedestrian", "steps", "track",
 }
 
-// Tags the UI needs: enough for kindOf(), titleOf() and the tag pills on a result
-// card. Grouping reads none of them, so this list is purely about display.
+// Tags the UI needs: exactly what kindOf() reads (titleOf() uses the name, which
+// ships separately). Grouping reads none of them, so this list is purely about
+// display. Cards no longer show raw tags, so surface/boardwalk/footway were
+// dropped; they are still read by the filter above, just not shipped.
 var keepTags = []string{
-	"highway", "man_made", "bridge", "surface", "boardwalk", "footway",
+	"highway", "man_made", "bridge",
 }
 
 const (
