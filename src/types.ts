@@ -81,8 +81,6 @@ export type Group = {
    */
   composition: Kind[];
   bounds: Bounds;
-  /** Compact `key=value` list shown on the result card. */
-  tagSummary: string[];
 };
 
 /** Paths summarised as one count bubble when zoomed out. */

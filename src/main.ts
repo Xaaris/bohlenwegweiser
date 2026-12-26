@@ -19,9 +19,10 @@ import {
   MAX_LIST_ITEMS,
   MIN_LENGTH_M,
   MIN_ZOOM_FOR_RESULTS,
+  SHEET_SWIPE_PX,
 } from "./config.js";
 import { type Dataset, isCovered, loadDataset, SearchError } from "./dataset.js";
-import { formatDistance } from "./geo.js";
+import { formatCount, formatDistance } from "./geo.js";
 import { BoardwalkMap } from "./map.js";
 import type { Group } from "./types.js";
 
@@ -55,6 +56,7 @@ const el = {
   results: byId<HTMLOListElement>("results"),
   mapBusy: byId<HTMLDivElement>("mapBusy"),
   tileHint: byId<HTMLDivElement>("tileHint"),
+  mapWrap: bySelector<HTMLElement>(".map-wrap"),
   panel: bySelector<HTMLElement>(".panel"),
   sheetToggle: byId<HTMLButtonElement>("sheetToggle"),
   sheetLabel: bySelector<HTMLElement>(".sheet-label"),
@@ -86,7 +88,50 @@ const map = new BoardwalkMap("map", {
 
 el.locate.addEventListener("click", () => void locate());
 
-el.sheetToggle.addEventListener("click", () => toggleSheet());
+// A swipe on the handle opens or closes the sheet; a tap toggles it via click.
+// Both end in toggleSheet(), so collapsing still only switches a class.
+let swipeStartY: number | null = null;
+let swiped = false;
+
+el.sheetToggle.addEventListener("pointerdown", (event) => {
+  swipeStartY = event.clientY;
+  swiped = false;
+  el.sheetToggle.setPointerCapture(event.pointerId);
+});
+
+el.sheetToggle.addEventListener("pointerup", (event) => {
+  if (swipeStartY === null) return;
+  const dy = event.clientY - swipeStartY;
+  swipeStartY = null;
+  if (Math.abs(dy) < SHEET_SWIPE_PX) return;
+
+  swiped = true;
+  toggleSheet(dy > 0);
+});
+
+el.sheetToggle.addEventListener("pointercancel", () => {
+  swipeStartY = null;
+});
+
+el.sheetToggle.addEventListener("click", () => {
+  // The click that follows a swipe has already been handled.
+  if (swiped) {
+    swiped = false;
+    return;
+  }
+  toggleSheet();
+});
+
+el.results.addEventListener("mouseleave", () => map.hover(null));
+
+// Leaflet's attribution and scale bar sit at the bottom of the map, which on
+// narrow screens is under the sheet. Observed rather than measured once, because
+// the sheet's height changes with the result count and when it collapses.
+if (typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(() => {
+    el.mapWrap.style.setProperty("--sheet-height", `${sheetHeight()}px`);
+  }).observe(el.panel);
+}
 
 el.minLength.addEventListener("change", () => {
   // Clamped, because the dataset contains nothing shorter: the builder filtered
@@ -157,7 +202,13 @@ async function locate(): Promise<void> {
  * Zero on wide screens, where the panel sits beside the map instead of over it.
  */
 function hiddenMapHeight(): number {
-  if (!isNarrow() || isCollapsed()) return 0;
+  if (isCollapsed()) return 0;
+  return sheetHeight();
+}
+
+/** How much of the map the sheet overlaps right now, collapsed or not. */
+function sheetHeight(): number {
+  if (!isNarrow()) return 0;
 
   const covered = window.innerHeight - el.panel.getBoundingClientRect().top;
   return Math.max(0, Math.round(covered));
@@ -267,6 +318,12 @@ function select(groupId: string, zoomTo: boolean): void {
 function render(): void {
   el.results.replaceChildren();
 
+  if (state.clusteredTotal > 0) {
+    el.results.append(introCard());
+    appendAttribution();
+    return;
+  }
+
   if (state.visible.length === 0) {
     const empty = document.createElement("li");
     empty.className = "empty";
@@ -280,18 +337,42 @@ function render(): void {
   // which costs about 79 ms of layout for something nobody scrolls through. The
   // map still draws all of them.
   const shown = state.visible.slice(0, MAX_LIST_ITEMS);
-  shown.forEach((group, index) => {
-    el.results.append(resultCard(group, index));
-  });
+  for (const group of shown) el.results.append(resultCard(group));
 
   if (state.visible.length > shown.length) {
     const more = document.createElement("li");
     more.className = "empty";
-    more.textContent = `… und ${state.visible.length - shown.length} weitere. Hineinzoomen oder Mindestlänge erhöhen.`;
+    more.textContent = `… und ${formatCount(state.visible.length - shown.length)} weitere. Hineinzoomen oder Mindestlänge erhöhen.`;
     el.results.append(more);
   }
 
   appendAttribution();
+}
+
+/**
+ * What the list shows while the map only has count bubbles: what the app is for
+ * and how to get to results. The status line already carries the count, so
+ * repeating it here left the panel saying the same sentence twice.
+ */
+function introCard(): HTMLLIElement {
+  const item = document.createElement("li");
+  item.className = "intro";
+
+  const heading = document.createElement("h2");
+  heading.textContent = "Bohlenwege, Stege und Holzbrücken in deiner Nähe";
+
+  const text = document.createElement("p");
+  text.textContent =
+    "Die Zahlen auf der Karte zeigen, wie viele es in jeder Gegend gibt. Eine Zahl auswählen oder hineinzoomen, um die Wege zu sehen.";
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "primary";
+  button.textContent = "In meiner Nähe suchen";
+  button.addEventListener("click", () => void locate());
+
+  item.append(heading, text, button);
+  return item;
 }
 
 /**
@@ -318,7 +399,7 @@ function isNarrow(): boolean {
  * Built with createElement and textContent rather than innerHTML, so OSM names
  * can never be interpreted as HTML.
  */
-function resultCard(group: Group, index: number): HTMLLIElement {
+function resultCard(group: Group): HTMLLIElement {
   const item = document.createElement("li");
   item.className = "card";
   if (group.id === state.selectedId) item.classList.add("selected");
@@ -328,11 +409,16 @@ function resultCard(group: Group, index: number): HTMLLIElement {
   button.type = "button";
   button.className = "card-body";
   button.addEventListener("click", () => select(group.id, true));
+  // Hover and focus both point the group out on the map, which is what ties a
+  // card to one of many identical brown lines.
+  button.addEventListener("mouseenter", () => map.hover(group.id));
+  button.addEventListener("focus", () => map.hover(group.id));
+  button.addEventListener("blur", () => map.hover(null));
 
   const top = document.createElement("span");
   top.className = "card-top";
   top.append(
-    span("card-title", `${index + 1}. ${group.title}`),
+    span("card-title", group.title),
     span("card-length", formatDistance(group.lengthM)),
   );
 
@@ -345,18 +431,18 @@ function resultCard(group: Group, index: number): HTMLLIElement {
     meta.append(span(`pill ${kind}`, KIND_LABELS[kind]));
   }
 
-  const tags = document.createElement("span");
-  tags.className = "card-tags";
-  for (const tag of group.tagSummary) tags.append(span("tag", tag));
+  button.append(top, meta);
 
-  button.append(top, meta, tags);
-
+  // A sibling of the button, not inside it: a link inside a button is invalid
+  // and unreachable by keyboard. CSS places it on the pill row.
   const link = document.createElement("a");
   link.className = "card-link";
   link.href = `https://www.openstreetmap.org/way/${group.ways[0]?.id}`;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
-  link.textContent = "In OpenStreetMap ansehen";
+  link.textContent = "OSM ↗";
+  link.title = "In OpenStreetMap ansehen";
+  link.setAttribute("aria-label", `${group.title} in OpenStreetMap ansehen`);
 
   item.append(button, link);
   return item;
@@ -394,7 +480,7 @@ function setStatus(
 function emptyReason(): string {
   if (state.clusteredTotal > 0) {
     const label = state.clusteredTotal === 1 ? "Weg" : "Wege";
-    return `${state.clusteredTotal} ${label} in dieser Ansicht. Hineinzoomen für Details.`;
+    return `${formatCount(state.clusteredTotal)} ${label} in dieser Ansicht. Hineinzoomen für Details.`;
   }
   if (state.groups.length > 0) {
     return "Keine Treffer über der Mindestlänge. Mindestlänge verringern.";
@@ -411,9 +497,10 @@ function emptyReason(): string {
 function reportCount(): void {
   const longestGroup = state.visible[0];
   if (longestGroup) {
+    // "Treffer", not "Bohlenwege": most results are bridges or stairs, and the
+    // kind of each is on its card.
     const longest = formatDistance(longestGroup.lengthM);
-    const label = state.visible.length === 1 ? "Bohlenweg" : "Bohlenwege";
-    setStatus(`${state.visible.length} ${label}, längster ${longest}.`);
+    setStatus(`${formatCount(state.visible.length)} Treffer, längster ${longest}.`);
     return;
   }
 

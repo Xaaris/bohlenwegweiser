@@ -180,7 +180,6 @@ function toGroup(ways: Way[]): Group {
     kind,
     composition,
     bounds: boundsOf(ways.flatMap((way) => way.points)),
-    tagSummary: summarizeTags(ways),
   };
 }
 
@@ -223,19 +222,4 @@ function titleOf(ways: Way[], kind: Kind): string {
   // Named after what it is rather than always "Bohlenweg": a wooden bridge used
   // to be listed as "Holzweg (unbenannt)", which described neither.
   return `${KIND_LABELS[kind]} (unbenannt)`;
-}
-
-const SUMMARY_KEYS = ["highway", "man_made", "bridge", "surface", "boardwalk", "footway"];
-
-function summarizeTags(ways: Way[]): string[] {
-  const summary: string[] = [];
-
-  for (const key of SUMMARY_KEYS) {
-    const values = new Set(
-      ways.map((way) => way.tags[key]).filter((v): v is string => v !== undefined),
-    );
-    for (const value of values) summary.push(`${key}=${value}`);
-  }
-
-  return summary.slice(0, 6);
 }

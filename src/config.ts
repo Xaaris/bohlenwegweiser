@@ -84,3 +84,19 @@ export const MAX_LIST_ITEMS = 50;
  * is two fifths wooden bridge, Seebrücke Lubmin nearly a quarter pier.
  */
 export const MIN_KIND_SHARE = 0.1;
+
+/**
+ * How far a drag on the sheet handle has to travel to count as a swipe.
+ *
+ * Anything shorter is treated as a tap and toggles via the click handler, so a
+ * shaky tap is not read as a swipe in the wrong direction.
+ */
+export const SHEET_SWIPE_PX = 30;
+
+/**
+ * Hovered groups smaller than this on screen, in pixels, also get a ring.
+ *
+ * A thicker line is enough for a long boardwalk, but the median way is 29 m, a
+ * few pixels at the zooms people browse at, and thickening a dot doesn't show.
+ */
+export const HOVER_RING_BELOW_PX = 40;

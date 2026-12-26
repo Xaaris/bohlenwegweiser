@@ -69,6 +69,11 @@ const nf1 = new Intl.NumberFormat("de-DE", {
   maximumFractionDigits: 1,
 });
 
+/** Formats a count the German way, "27.265" rather than "27265". */
+export function formatCount(count: number): string {
+  return nf.format(count);
+}
+
 /** Formats metres as "450 m", "1,2 km" or "34 km". */
 export function formatDistance(meters: number): string {
   if (!Number.isFinite(meters)) return "–";

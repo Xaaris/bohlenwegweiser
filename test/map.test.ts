@@ -8,6 +8,7 @@ const leaflet = vi.hoisted(() => {
     fitBounds: vi.fn(),
     invalidateSize: vi.fn(),
     on: vi.fn(),
+    latLngToContainerPoint: vi.fn(() => ({ x: 0, y: 0 })),
   };
   const line = {
     bindTooltip: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("leaflet", () => ({
     map: vi.fn(() => leaflet.map),
     layerGroup: vi.fn(() => ({ addTo: vi.fn(), clearLayers: vi.fn() })),
     polyline: vi.fn(() => leaflet.line),
+    circleMarker: vi.fn(() => ({ addTo: vi.fn().mockReturnThis(), remove: vi.fn() })),
     latLngBounds: vi.fn(() => leaflet.bounds),
     tileLayer: vi.fn(() => ({ addTo: vi.fn().mockReturnThis(), on: vi.fn() })),
     control: { scale: vi.fn(() => ({ addTo: vi.fn() })) },
@@ -83,7 +85,6 @@ describe("BoardwalkMap container resizing", () => {
       composition: ["boardwalk"],
       lengthM: 100,
       bounds: { minLat: 0, minLon: 0, maxLat: 1, maxLon: 1 },
-      tagSummary: [],
       ways: [
         {
           id: 1,
@@ -108,6 +109,21 @@ describe("BoardwalkMap container resizing", () => {
 
       expect(tooltip.textContent).toContain(group.title);
       expect(leaflet.line.bindTooltip).toHaveBeenCalledWith(tooltip, { sticky: true });
+    });
+
+    it("highlights a hovered group without overriding the selection", () => {
+      vi.stubGlobal("document", { createElement: vi.fn(() => ({ textContent: "" })) });
+      const map = createMap();
+      map.draw([group]);
+      const lastStyle = () => leaflet.line.setStyle.mock.lastCall?.[0];
+
+      map.hover(group.id);
+      expect(lastStyle()).toMatchObject({ color: "#532d14", weight: 8 });
+
+      map.select(group.id);
+      map.hover(null);
+      map.hover(group.id);
+      expect(lastStyle()).toMatchObject({ color: "#a44a3f" });
     });
 
     it("fits selected groups above the mobile sheet", () => {

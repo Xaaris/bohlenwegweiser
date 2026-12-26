@@ -72,6 +72,8 @@ body {
  * from the list below. */
 
 .panel header {
+  /* Only the list shrinks when the panel is short; see .results. */
+  flex-shrink: 0;
   border-bottom: 1px solid var(--line);
   padding: 18px 20px 15px;
   background: var(--paper);
@@ -123,6 +125,19 @@ button:hover:not(:disabled) {
   background: var(--paper);
 }
 
+/* The one call to action on screen at a time, in the logo brown. */
+button.primary {
+  border-color: var(--bark);
+  color: #fff;
+  background: var(--bark);
+  font-weight: 700;
+}
+
+button.primary:hover:not(:disabled) {
+  border-color: var(--bark-dark);
+  background: var(--bark-dark);
+}
+
 select {
   min-height: 40px;
   border: 1px solid var(--line);
@@ -139,6 +154,7 @@ select {
 
 .controls {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   padding: 14px 20px;
@@ -157,6 +173,9 @@ select {
 /* Status line */
 
 .status {
+  /* Two lines reserved, so the header keeps its height while the message
+   * switches between a one-line count and a wrapped hint on every pan. */
+  min-height: calc(2 * 1.35em);
   margin: 0;
   color: var(--muted);
   font-size: 0.88rem;
@@ -184,6 +203,9 @@ select {
 
 /* Result list.
  *
+ * The one part of the panel allowed to shrink and scroll; the header, controls
+ * and footer have flex-shrink: 0, or a long list squeezed the sheet handle.
+ *
  * `align-content: start` keeps rows at their natural height; without it the grid
  * shares out the leftover space and stretches a lone card to fill the panel. */
 
@@ -207,7 +229,32 @@ select {
   background: var(--panel);
 }
 
+/* Shown while zoomed out, in place of a list. */
+.intro {
+  border-radius: 10px;
+  padding: 18px;
+  background: var(--paper);
+}
+
+.intro h2 {
+  margin: 0 0 6px;
+  color: var(--bark-dark);
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.intro p {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+/* Two rows: name and length, then the kinds with the OSM link beside them. The
+ * raw OSM tags used to fill a third row and made each card 172 px tall, enough
+ * for three and a half cards on a laptop screen. */
 .card {
+  position: relative;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
@@ -219,6 +266,7 @@ select {
 }
 
 .card.selected {
+  background: #fbf6f0;
   box-shadow: inset 4px 0 0 var(--bark);
 }
 
@@ -226,10 +274,16 @@ select {
   display: block;
   width: 100%;
   border: 0;
-  border-radius: 8px 8px 0 0;
-  padding: 14px 14px 10px;
+  border-radius: 8px;
+  padding: 12px 14px;
   background: none;
   text-align: left;
+}
+
+/* Hover is shown by the card's border; the button's own hover fill would only
+ * cover part of it. */
+.card-body:hover:not(:disabled) {
+  background: none;
 }
 
 .card-top {
@@ -250,12 +304,13 @@ select {
   font-weight: 800;
 }
 
-.card-meta,
-.card-tags {
+/* Right padding keeps wrapped pills clear of the link. */
+.card-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 9px;
+  margin-top: 8px;
+  padding-right: 52px;
 }
 
 .pill {
@@ -264,6 +319,7 @@ select {
   background: var(--paper);
   font-size: 0.78rem;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 /* One colour per kind, and the only place kind is encoded as colour. It works
@@ -298,25 +354,27 @@ select {
   background: var(--amber);
 }
 
-.tag {
-  border: 1px solid var(--line);
+/* Sits on the pill row, bottom right; its box matches a pill's height so the
+ * two line up. */
+.card-link {
+  position: absolute;
+  right: 10px;
+  bottom: 12px;
   border-radius: 6px;
-  padding: 3px 6px;
-  color: var(--muted);
-  font-family: ui-monospace, Menlo, monospace;
-  font-size: 0.72rem;
+  padding: 4px 6px;
+  color: var(--link);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
 }
 
-.card-link {
-  display: block;
-  border-top: 1px solid var(--line);
-  padding: 10px 14px;
-  color: var(--link);
-  font-size: 0.84rem;
-  font-weight: 700;
+.card-link:hover {
+  text-decoration: underline;
 }
 
 .panel footer {
+  flex-shrink: 0;
   border-top: 1px solid var(--line);
   padding: 10px 20px 14px;
   color: var(--muted);
@@ -338,6 +396,39 @@ select {
 #map {
   width: 100%;
   height: 100%;
+  /* Leaflet sets Helvetica on its controls and tooltips; match the app. */
+  font-family: inherit;
+}
+
+/* Leaflet's controls restyled to match the app's buttons. The id selector is
+ * needed because leaflet.css loads after this file. */
+#map .leaflet-bar {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(23, 32, 24, 0.12);
+}
+
+#map .leaflet-bar a {
+  width: 36px;
+  height: 36px;
+  border-bottom-color: var(--line);
+  color: var(--bark-dark);
+  line-height: 36px;
+}
+
+#map .leaflet-bar a:hover {
+  background: var(--paper);
+}
+
+#map .leaflet-tooltip {
+  border-color: var(--line);
+  border-radius: 8px;
+  padding: 5px 9px;
+  color: var(--ink);
+  box-shadow: 0 4px 12px rgba(23, 32, 24, 0.14);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 /* Loading badge on the map, where the user is looking. The status line is in the
@@ -398,12 +489,30 @@ select {
   border: 2px solid #fff;
   border-radius: 50%;
   color: #fff;
-  background: rgba(83, 45, 20, 0.82);
+  background: var(--bark);
   box-shadow: 0 1px 4px rgba(23, 32, 24, 0.35);
   font-size: 0.78rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
+}
+
+/* Tiers by order of magnitude, light to dark within the wood browns. White text
+ * measures 4.98:1, 8.48:1 and 15:1 on them. */
+.cluster.small {
+  background: #8a6a3f;
+}
+
+.cluster.medium {
+  background: var(--link);
+}
+
+.cluster.large {
+  background: var(--bark-dark);
+}
+
+.cluster:hover {
+  box-shadow: 0 0 0 3px rgba(83, 45, 20, 0.3);
 }
 
 /* Says why the base map is blank. Top, not centred, because the
@@ -446,34 +555,66 @@ select {
     inset: 0;
   }
 
+  /* Leaflet's attribution and scale bar would otherwise sit under the sheet and,
+   * with Leaflet's z-index of 1000, on top of its controls. main.ts keeps
+   * --sheet-height in step with the sheet through a ResizeObserver. */
+  #map .leaflet-bottom {
+    bottom: var(--sheet-height, 0px);
+  }
+
+  /* At phone width the attribution wraps across the whole map and covered all
+   * but a sliver of the scale bar. */
+  #map .leaflet-control-scale {
+    display: none;
+  }
+
   .panel {
     position: absolute;
     z-index: 600;
     right: 0;
     bottom: 0;
     left: 0;
-    /* Two thirds at most, so a good part of the map stays visible. */
-    max-height: 66dvh;
+    /* A bit over half at most, so the results sit in a good part of the map
+     * that stays visible; cards are short enough now to show several. */
+    max-height: 56dvh;
     border-top: 1px solid var(--line);
     border-right: 0;
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -6px 24px rgba(23, 32, 24, 0.16);
   }
 
+  /* A grab bar above the label, the usual cue that the sheet can be dragged.
+   * touch-action: none lets the pointer events see a vertical swipe instead of
+   * the page scrolling. */
   .sheet-handle {
     display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 5px;
     width: 100%;
     min-height: 0;
     border: 0;
     border-radius: 16px 16px 0 0;
-    padding: 9px 0 5px;
+    padding: 8px 0 4px;
     background: var(--paper);
     color: var(--muted);
-    font-size: 0.74rem;
+    font-size: 0.7rem;
     font-weight: 700;
+    touch-action: none;
+  }
+
+  .sheet-handle::before {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #c9b8a3;
+    content: "";
+  }
+
+  .sheet-handle:hover:not(:disabled) {
+    background: var(--paper);
   }
 
   .panel header {
@@ -482,6 +623,12 @@ select {
 
   .panel h1 {
     font-size: 1.35rem;
+  }
+
+  /* On a phone the sheet's height already changes with the list, so reserving a
+   * second status line would only cost map. */
+  .status {
+    min-height: 0;
   }
 
   .controls {
@@ -509,6 +656,21 @@ select {
   .panel.collapsed .results,
   .panel.collapsed > footer {
     display: none;
+  }
+
+  /* The title too: collapsed, the sheet should cost as little map as possible,
+   * and the status line is the part that carries information. */
+  .panel.collapsed h1 {
+    display: none;
+  }
+
+  .panel.collapsed header {
+    padding-bottom: 8px;
+  }
+
+  .panel.collapsed .controls {
+    padding-top: 8px;
+    padding-bottom: 10px;
   }
 
   .results > .attribution {

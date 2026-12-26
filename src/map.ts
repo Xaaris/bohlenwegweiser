@@ -9,9 +9,15 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { KIND_LABELS } from "./boardwalks.js";
-import { DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION, TILE_URL } from "./config.js";
-import { formatDistance } from "./geo.js";
-import type { Bounds, Cluster, Group, Point } from "./types.js";
+import {
+  DEFAULT_CENTER,
+  DEFAULT_ZOOM,
+  HOVER_RING_BELOW_PX,
+  TILE_ATTRIBUTION,
+  TILE_URL,
+} from "./config.js";
+import { formatCount, formatDistance } from "./geo.js";
+import type { Bounds, Cluster, Group, Point, Way } from "./types.js";
 
 /* One colour for every result, the logo's wood brown.
  *
@@ -28,9 +34,34 @@ import type { Bounds, Cluster, Group, Point } from "./types.js";
  * not readable from here. */
 const LINE_STYLE: L.PolylineOptions = { color: "#532d14", weight: 5, opacity: 0.9 };
 
+/* The card under the pointer: same brown, heavier, so it stands out without
+ * being mistaken for the rust selection. */
+const HOVER_STYLE: L.PolylineOptions = { color: "#532d14", weight: 8, opacity: 1 };
+
 /* Rust, the one colour outside the wood family, so a selection reads clearly
  * against every other line. */
 const SELECTED_STYLE: L.PolylineOptions = { color: "#a44a3f", weight: 7, opacity: 0.96 };
+
+/* A white outline under every line. Without it a 5 px brown line at zoom 9–11 was
+ * a speck against the muted grey-green base map, and easy to lose next to roads.
+ * Not interactive: clicks and tooltips belong to the brown line on top. */
+const CASING_STYLE: L.PolylineOptions = {
+  color: "#fff",
+  weight: 9,
+  opacity: 0.85,
+  interactive: false,
+};
+
+/* Ring drawn around a hovered group that is too small on screen to find by its
+ * line alone: at zoom 10 most groups are a few pixels across, and a heavier
+ * speck among a hundred specks points out nothing. */
+const HOVER_RING: L.CircleMarkerOptions = {
+  radius: 16,
+  color: "#532d14",
+  weight: 3,
+  fill: false,
+  interactive: false,
+};
 
 export type MapCallbacks = {
   /** Fires after any pan or zoom, and once on startup. */
@@ -52,9 +83,13 @@ export type MapCallbacks = {
 
 export class BoardwalkMap {
   private map: L.Map;
+  private casingLayer = L.layerGroup();
   private resultLayer = L.layerGroup();
   private clusterLayer = L.layerGroup();
   private lines = new Map<string, { group: Group; layers: L.Polyline[] }>();
+  private selectedId: string | null = null;
+  private hoveredId: string | null = null;
+  private hoverRing: L.CircleMarker | null = null;
 
   constructor(containerId: string, callbacks: MapCallbacks) {
     this.map = L.map(containerId).setView(
@@ -80,6 +115,8 @@ export class BoardwalkMap {
     });
 
     L.control.scale({ imperial: false }).addTo(this.map);
+    // Added first, so every casing is drawn below every brown line.
+    this.casingLayer.addTo(this.map);
     this.resultLayer.addTo(this.map);
     this.clusterLayer.addTo(this.map);
 
@@ -160,17 +197,19 @@ export class BoardwalkMap {
 
   /** Replaces all drawn results with count bubbles; used when zoomed out. */
   drawClusters(clusters: Cluster[]): void {
-    this.resultLayer.clearLayers();
+    this.clearResults();
     this.clusterLayer.clearLayers();
-    this.lines.clear();
 
     for (const cluster of clusters) {
       // Diameter grows with the log of the count, so 1 and 3000 are both legible.
       const size = Math.round(26 + 8 * Math.log10(cluster.count));
-      const label = `${cluster.count} ${cluster.count === 1 ? "Weg" : "Wege"}`;
+      const count = formatCount(cluster.count);
+      const label = `${count} ${cluster.count === 1 ? "Weg" : "Wege"}`;
       const icon = L.divIcon({
-        className: "cluster",
-        html: `<span>${cluster.count}</span>`,
+        // Darker with every order of magnitude, all in the wood browns, so the
+        // dense areas stand out at a glance as well as by size.
+        className: `cluster ${clusterTier(cluster.count)}`,
+        html: `<span>${count}</span>`,
         iconSize: [size, size],
       });
       const marker = L.marker([cluster.center.lat, cluster.center.lon], {
@@ -187,15 +226,20 @@ export class BoardwalkMap {
   /** Replaces all drawn results. */
   draw(groups: Group[]): void {
     this.clusterLayer.clearLayers();
-    this.resultLayer.clearLayers();
-    this.lines.clear();
+    this.clearResults();
+
+    // All casings first. Every path shares one SVG, painted in insertion order,
+    // so adding each casing next to its own line let it cover the end of the
+    // neighbouring way's line and broke joined ways into dashes.
+    for (const group of groups) {
+      for (const way of group.ways) {
+        L.polyline(latLngsOf(way), CASING_STYLE).addTo(this.casingLayer);
+      }
+    }
 
     for (const group of groups) {
       const layers = group.ways.map((way) => {
-        const line = L.polyline(
-          way.points.map((p) => [p.lat, p.lon] as [number, number]),
-          LINE_STYLE,
-        );
+        const line = L.polyline(latLngsOf(way), LINE_STYLE);
 
         // A tooltip has room for a word and needs no legend, which is why the
         // kind is named here rather than encoded in the line colour.
@@ -224,15 +268,77 @@ export class BoardwalkMap {
 
   /** Highlights one group, optionally zooming to it. */
   select(groupId: string | null, zoomTo = false, offsetY = 0): void {
-    for (const [id, { layers }] of this.lines) {
-      const style = id === groupId ? SELECTED_STYLE : LINE_STYLE;
-      for (const layer of layers) {
-        layer.setStyle(style);
-        if (id === groupId) layer.bringToFront();
-      }
-    }
+    this.selectedId = groupId;
+    for (const id of this.lines.keys()) this.restyle(id);
 
     const selected = groupId ? this.lines.get(groupId) : undefined;
     if (selected && zoomTo) this.fitTo(selected.group.bounds, 16, offsetY);
   }
+
+  /** Points out the group whose card is under the pointer, or none. */
+  hover(groupId: string | null): void {
+    if (groupId === this.hoveredId) return;
+
+    const previous = this.hoveredId;
+    this.hoveredId = groupId;
+    if (previous) this.restyle(previous);
+    if (groupId) this.restyle(groupId);
+    // The selection stays on top of whatever was just hovered.
+    if (this.selectedId && this.selectedId !== groupId) this.restyle(this.selectedId);
+
+    this.hoverRing?.remove();
+    this.hoverRing = null;
+    const hovered = groupId ? this.lines.get(groupId) : undefined;
+    if (hovered && this.pixelSize(hovered.group.bounds) < HOVER_RING_BELOW_PX) {
+      const { minLat, minLon, maxLat, maxLon } = hovered.group.bounds;
+      this.hoverRing = L.circleMarker(
+        [(minLat + maxLat) / 2, (minLon + maxLon) / 2],
+        HOVER_RING,
+      ).addTo(this.map);
+    }
+  }
+
+  /** The larger side of a bounding box at the current zoom, in pixels. */
+  private pixelSize(bounds: Bounds): number {
+    const a = this.map.latLngToContainerPoint([bounds.minLat, bounds.minLon]);
+    const b = this.map.latLngToContainerPoint([bounds.maxLat, bounds.maxLon]);
+    return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  }
+
+  private restyle(id: string): void {
+    const entry = this.lines.get(id);
+    if (!entry) return;
+
+    const style =
+      id === this.selectedId
+        ? SELECTED_STYLE
+        : id === this.hoveredId
+          ? HOVER_STYLE
+          : LINE_STYLE;
+    for (const layer of entry.layers) {
+      layer.setStyle(style);
+      if (style !== LINE_STYLE) layer.bringToFront();
+    }
+  }
+
+  private clearResults(): void {
+    this.casingLayer.clearLayers();
+    this.resultLayer.clearLayers();
+    this.lines.clear();
+    this.selectedId = null;
+    this.hoveredId = null;
+    this.hoverRing?.remove();
+    this.hoverRing = null;
+  }
+}
+
+/** Colour step for a count bubble; see `.cluster` in styles.css. */
+function clusterTier(count: number): string {
+  if (count >= 100) return "large";
+  if (count >= 10) return "medium";
+  return "small";
+}
+
+function latLngsOf(way: Way): [number, number][] {
+  return way.points.map((p) => [p.lat, p.lon]);
 }

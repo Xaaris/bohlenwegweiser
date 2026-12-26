@@ -199,7 +199,9 @@ sea and uncovered regions show the extent of the data. The threshold is
 | 8    | 2559        | 87 ms    |
 
 So 9 is the lowest level that still pans smoothly. Further out the lines also
-overlap into noise, which makes them useless to look at anyway.
+overlap into noise, which makes them useless to look at anyway. While zoomed
+out, the list shows a short intro with a location button rather than an empty
+panel.
 
 The sidebar list is capped at 50 entries (`MAX_LIST_ITEMS`) with a note about
 how many more there are; the map still draws all of them. Without the cap,
@@ -299,6 +301,13 @@ derived from the same tags and had stopped saying anything useful: 8006 of 8022
 groups were "Sicher", because `surface=wood` alone earned the top grade. Naming
 the structure is the honest version of what it was trying to convey.
 
+The raw OSM tags (`surface=wood`, `bridge=boardwalk`, …) used to be listed as
+chips on every card. They made a card 172 px tall, so 1.5 fit on a phone, and
+repeated what the kind pill already says in OSM jargon. Cards now show the name,
+length and kinds in 77 px; the tags are a click away behind "OSM ↗". For the
+same reason the status line counts "Treffer", not "Bohlenwege": most results
+are bridges.
+
 ### Why every line is the same colour
 
 Lines were briefly coloured per kind. That was wrong twice over: there was no
@@ -320,6 +329,16 @@ one network" — the idea the whole app is built around.
 So the map draws one brown for everything, rust for the selected group, and the
 kind goes where there is room for a word: the card, and the tooltip
 ("Moorrundweg Pietzmoor · Bohlenweg · 2,0 km").
+
+Each line sits on a white outline, because at zoom 9–11 a 5 px brown line on
+the pale base map read as a speck. Every outline is added before any line:
+Leaflet paints all paths into one SVG in insertion order, and pairing each
+outline with its own line made the next way's outline cut joined networks into
+dashes. Over Hamburg at zoom 9 this drew 1826 paths with no long task.
+
+Hovering or focusing a card thickens that group's lines in the same brown, so
+hover never looks like selection. If the group is under 40 px on screen, a ring
+is drawn around it too, since a thicker 10 m bridge is still a dot.
 
 **No dashed lines.** Dashes were tried for bridges and stairs and read as
 "uncertain" or "proposed", which is exactly wrong — those are the most explicitly

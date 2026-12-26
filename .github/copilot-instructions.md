@@ -132,7 +132,21 @@ Length filtering runs on **groups, not individual ways** — the median OSM way 
 - **All empty-state wording comes from `emptyReason()`** (`main.ts`), used by both
   the list and the status line. They said different things when the wording was
   duplicated. Outside the dataset's bbox it says so rather than "none here",
-  which would claim more than we know.
+  which would claim more than we know. The zoomed-out intro card (`introCard()`)
+  is a separate state, not an empty state; don't route "no matches" through it.
+- **The status line counts "Treffer", never "Bohlenwege"** (most results are
+  bridges), and reserves two lines so the header doesn't jump while panning.
+  Counts go through `formatCount` (de-DE separators).
+- **No raw OSM tag chips on cards.** They tripled the card height; the kind pills
+  carry the meaning and "OSM ↗" links to the full tags.
+- **Line outlines are added in a pass before all lines** (`draw()` in `map.ts`).
+  Paths share one SVG and paint in insertion order, so interleaving them cut
+  joined networks into dashes. Hover is a heavier brown plus a ring for tiny
+  groups, never rust; rust stays selection-only.
+- **On narrow screens the sheet height is published as `--sheet-height`** (a
+  `ResizeObserver` in `main.ts`) to lift Leaflet's bottom controls above the
+  sheet; they used to draw over "Mein Standort". Swiping the handle still only
+  toggles the collapsed class.
 
 ## Conventions
 
