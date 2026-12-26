@@ -26,6 +26,10 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    # Below GitHub's own 6-hour limit, so a run that hangs anyway fails here
+    # with the builder's last progress line still in the log. The builder
+    # reconnects after 2 minutes of silence, so a healthy run never gets close.
+    timeout-minutes: 300
     env:
       CGO_ENABLED: "0"
     steps:

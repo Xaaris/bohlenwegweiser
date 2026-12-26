@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPBFBuildGroupsAcrossWays(t *testing.T) {
@@ -118,6 +119,39 @@ func TestPBFResumesInterruptedDownloads(t *testing.T) {
 	}
 }
 
+func TestPBFReconnectsWhenTheStreamGoesQuiet(t *testing.T) {
+	defer func(previous time.Duration) { stallAfter = previous }(stallAfter)
+	stallAfter = 50 * time.Millisecond
+
+	data := fixturePBF(false)
+	cut := len(data) / 2
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("ETag", `"snapshot"`)
+		if r.Header.Get("Range") == "" {
+			w.Header().Set("Content-Length", fmt.Sprint(len(data)))
+			_, _ = w.Write(data[:cut])
+			w.(http.Flusher).Flush()
+			// Neither data nor an error: only the stall timer can end this.
+			<-r.Context().Done()
+			return
+		}
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", cut, len(data)-1, len(data)))
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write(data[cut:])
+	}))
+	defer server.Close()
+
+	reader, _, _, err := openPBF(context.Background(), server.URL, "", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	got, err := io.ReadAll(reader)
+	if err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("read %d of %d bytes, error = %v", len(got), len(data), err)
+	}
+}
+
 func TestPBFRejectsInvalidResume(t *testing.T) {
 	for _, invalid := range []string{"etag", "range", "status", "empty"} {
 		t.Run(invalid, func(t *testing.T) {
@@ -147,7 +181,7 @@ func TestPBFRejectsInvalidResume(t *testing.T) {
 			}))
 			defer server.Close()
 
-			reader, _, _, err := openPBF(context.Background(), server.URL, "")
+			reader, _, _, err := openPBF(context.Background(), server.URL, "", "test")
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -69,6 +69,14 @@ checks the source timestamp and approximate extent and refuses a drop of more
 than 5% in the number of ways. A concurrent change to `main` causes the push to
 fail rather than publishing data built with outdated code.
 
+A pass over Europe takes tens of minutes, so the builder logs a progress line
+once a minute, for example `pass 2/2 (nodes): 12.4 / 35.8 GB (35%), 69 MB/s, about 5 min
+left`, and one line per reconnect. That is what to look at in a running
+Actions job. The mirror dropped the connection seven times in one local rebuild;
+most drops arrive as errors, but a connection that just goes quiet would hang
+until GitHub's 6-hour limit, so two minutes without data counts as a drop too.
+The job itself stops at 300 minutes.
+
 The 5% floor is well clear of real movement. Rebuilt two weeks after the
 committed file, the dataset went from 15,728 ways to 15,797 — a change of
 +0.43%. OSM gains boardwalks far faster than it loses them.
