@@ -226,7 +226,11 @@ func (p *progress) add(n int) {
 	line := fmt.Sprintf("%s: %s, %.0f MB/s", p.label, p.position(), rate/1e6)
 	if rate > 0 {
 		left := time.Duration(float64(p.size-p.done) / rate * float64(time.Second))
-		line += ", about " + roughDuration(left) + " left"
+		if left < time.Minute {
+			line += ", under a minute left"
+		} else {
+			line += ", about " + roughDuration(left) + " left"
+		}
 	}
 	log.Print(line)
 }
