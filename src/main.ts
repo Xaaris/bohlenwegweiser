@@ -18,6 +18,7 @@ import { DEFAULT_MIN_LENGTH_M, MIN_LENGTH_M, MIN_ZOOM_FOR_RESULTS } from "./conf
 import { type Dataset, isCovered, loadDataset, SearchError } from "./dataset.js";
 import { formatCount, formatDistance } from "./geo.js";
 import { BoardwalkMap } from "./map.js";
+import { openMapLinks } from "./map-links.js";
 import { listedGroups } from "./results.js";
 import { setupSheet } from "./sheet.js";
 import type { Group } from "./types.js";
@@ -288,18 +289,13 @@ function resultCard(group: Group): HTMLLIElement {
 
   button.append(top, meta);
 
-  // A sibling of the button, not inside it: a link inside a button is invalid
-  // and unreachable by keyboard. CSS places it on the pill row.
-  const link = document.createElement("a");
-  link.className = "card-link";
-  link.href = `https://www.openstreetmap.org/way/${group.ways[0]?.id}`;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.textContent = "OSM ↗";
-  link.title = "In OpenStreetMap ansehen";
-  link.setAttribute("aria-label", `${group.title} in OpenStreetMap ansehen`);
-
-  item.append(button, link);
+  const maps = document.createElement("button");
+  maps.className = "card-link";
+  maps.textContent = "Öffnen in … ▾";
+  maps.setAttribute("aria-label", `${group.title} öffnen in …`);
+  maps.setAttribute("aria-haspopup", "dialog");
+  maps.addEventListener("click", () => openMapLinks(group, maps));
+  item.append(button, maps);
   return item;
 }
 

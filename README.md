@@ -312,7 +312,7 @@ the structure is the honest version of what it was trying to convey.
 The raw OSM tags (`surface=wood`, `bridge=boardwalk`, …) used to be listed as
 chips on every card. They made a card 172 px tall, so 1.5 fit on a phone, and
 repeated what the kind pill already says in OSM jargon. Cards now show the name,
-length and kinds in 77 px; the tags are a click away behind "OSM ↗". For the
+length and kinds in 77 px; the tags are a click away under "Öffnen in …" → "OpenStreetMap ↗". For the
 same reason the status line counts "Treffer", not "Bohlenwege": most results
 are bridges.
 
