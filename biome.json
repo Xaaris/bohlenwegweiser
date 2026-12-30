@@ -18,7 +18,7 @@
     }
   },
   "files": {
-    "includes": ["**", "!dist", "!public/boardwalks.json", "!.playwright-mcp"]
+    "includes": ["**", "!dist", "!public/*.json", "!src/regions.json", "!.playwright-mcp"]
   },
   "overrides": [
     {

@@ -124,7 +124,12 @@ func main() {
 	out := flag.String("out", filepath.Join("public", "boardwalks.json"),
 		"where to write the dataset")
 	from := flag.String("from", europeExtract, "local PBF file or HTTPS extract URL")
+	region := flag.String("region", "", "region label for progress messages")
 	flag.Parse()
+	if *region != "" {
+		log.SetPrefix("[" + *region + "] ")
+		log.Print("starting extract")
+	}
 
 	if err := run(*out, *from); err != nil {
 		log.Fatal(err)

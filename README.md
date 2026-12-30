@@ -10,7 +10,7 @@ data. Pan and zoom the map; everything in view is drawn and listed.
 Live at <https://xaaris.github.io/bohlenwegweiser/>.
 
 Searching runs entirely in the browser against a prebuilt OpenStreetMap dataset.
-The refresh builds it from Geofabrik's Europe extract; results depend on OSM
+The refresh builds regional files from Geofabrik extracts; results depend on OSM
 coverage and the tags used by local mappers.
 
 ## Getting started
@@ -50,24 +50,31 @@ rather than opening `index.html` directly.
 npm run data
 ```
 
-This streams the same Geofabrik Europe PBF twice: once to find candidate ways,
-once to resolve their nodes. The extract is over 30 GB, so the refresh transfers
-over 60 GB and can take a long time. It does not keep the extract on disk.
-Every area follows the same selection and grouping rules before the builder
-writes `public/boardwalks.json` atomically. The source boundary is Geofabrik's
-Europe extract, not a country list; it does not include Spain's Canary Islands.
+This refreshes Europe. To add or refresh other extracts, run
 
-A GitHub Actions workflow (`.github/workflows/refresh-data.yml`) also does this
-every Sunday at 03:00 UTC and can be started by hand from the Actions tab.
-It commits the result to `main` and asks `deploy.yml` to publish, because a
-push made with `GITHUB_TOKEN` does not trigger other workflows by itself.
+```sh
+node tools/regions.mjs australia-oceania
+npm run data:world
+```
 
-The builder checks that both passes use the same source ETag and resumes
-interrupted downloads with a snapshot-pinned byte range. It rejects missing
-nodes and empty output, and only replaces the output on success. The workflow
-checks the source timestamp and approximate extent and refuses a drop of more
-than 5% in the number of ways. A concurrent change to `main` causes the push to
-fail rather than publishing data built with outdated code.
+The second command processes all seven additional extracts sequentially.
+Each extract streams twice and Europe alone transfers over 60 GB. Set
+`PBF_DIR` to use local files named like `australia-oceania.osm.pbf`.
+Run `node tools/regions.mjs` without arguments to reindex existing files.
+
+The generated `src/regions.json` lists only available files, their OSM timestamps
+and bounding boxes in 10° longitude strips. These boxes approximate the extent
+of matching ways. The browser requests intersecting files, caches each version
+and deduplicates OSM way IDs in manifest order. Groups are built independently
+per extract, so paths split across borders can still be incomplete. A shared
+link without coordinates searches all available files.
+
+GitHub Actions refreshes one region daily at 03:00 UTC, Sunday through Saturday
+in the order Europe, Australia/Oceania, North America, South America, Asia,
+Africa and Central America. Antarctica is manual only. The workflow accepts
+a region for manual runs and publishes successful changes through deploy.yml.
+Each refresh rejects empty, future or stale snapshots and way count drops
+over 5%. Europe also has a minimum extent check.
 
 A pass over Europe takes tens of minutes, so the builder logs a progress line
 once a minute, for example `pass 2/2 (nodes): 12.4 / 35.8 GB (35%), 69 MB/s, about 5 min
@@ -95,7 +102,7 @@ If the data stops refreshing, look there first.
 To work offline with a previously downloaded extract:
 
 ```sh
-CGO_ENABLED=0 go run ./tools/build-dataset -from /path/to/europe.osm.pbf
+PBF_DIR=/path/to npm run data
 ```
 
 Needs Go 1.27 or newer and the Go modules in `go.mod`. `CGO_ENABLED=0` uses the

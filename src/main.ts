@@ -15,7 +15,13 @@ import {
   parseWays,
 } from "./boardwalks.js";
 import { DEFAULT_MIN_LENGTH_M, MIN_LENGTH_M, MIN_ZOOM_FOR_RESULTS } from "./config.js";
-import { type Dataset, isCovered, loadDataset, SearchError } from "./dataset.js";
+import {
+  type Dataset,
+  isCovered,
+  loadDataset,
+  regionsFor,
+  SearchError,
+} from "./dataset.js";
 import { formatCount, formatDistance } from "./geo.js";
 import { BoardwalkMap } from "./map.js";
 import { openMapLinks } from "./map-links.js";
@@ -28,7 +34,7 @@ import type { Group } from "./types.js";
 const state = {
   minLengthM: DEFAULT_MIN_LENGTH_M,
   /** Loaded once, then reused for every redraw. */
-  dataset: null as Dataset | null,
+  datasets: [] as Dataset[],
   /**
    * Every group in the dataset, assembled once.
    *
@@ -87,8 +93,6 @@ el.minLength.addEventListener("change", () => {
   refresh();
 });
 
-void initialize();
-
 /** Asks the browser for the user's position and moves there. */
 async function locate(): Promise<void> {
   if (el.locate.disabled) return;
@@ -143,31 +147,58 @@ function locationErrorMessage(error: unknown): string {
   }
 }
 
-/** Load once, then draw the current viewport, including any changes during loading. */
-async function initialize(): Promise<void> {
-  if (!el.mapBusy.hidden) return;
+let generation = 0;
+let active = "";
+let restoring = false;
+void initialize(true);
+async function initialize(restore = false): Promise<void> {
+  const request = ++generation;
+  const shared = restore ? sharedPath(location.hash) : null;
+  restoring = !!shared;
+  if (shared?.view)
+    map.moveTo(shared.view.center, shared.view.zoom, sheet.prepareMapView(), {
+      animate: false,
+    });
+  const urls = regionsFor(shared && !shared.view ? undefined : map.bounds);
+  const key = JSON.stringify(urls);
   el.mapBusy.hidden = false;
   setStatus("Lade Wegedaten …", "busy");
   try {
-    const dataset = await loadDataset();
-    state.allGroups = groupWays(parseWays(dataset.ways));
-    state.dataset = dataset;
+    const datasets = await Promise.all(urls.map((url) => loadDataset(url)));
+    if (request !== generation) return;
+    const ways = new Map<number, Dataset["ways"][number]>();
+    for (const dataset of datasets)
+      for (const way of dataset.ways) if (!ways.has(way.id)) ways.set(way.id, way);
+    state.allGroups = groupWays(parseWays([...ways.values()]));
+    state.datasets = datasets;
+    active = key;
   } catch (error) {
-    const message =
-      error instanceof SearchError ? error.message : "Die Suche ist fehlgeschlagen.";
-    setStatus(message, "error", error instanceof SearchError && error.retryable);
+    if (request !== generation) return;
+    active = "";
+    state.allGroups = [];
+    state.datasets = [];
+    draw();
+    el.results.replaceChildren();
+    setStatus(
+      error instanceof SearchError ? error.message : "Die Suche ist fehlgeschlagen.",
+      "error",
+      true,
+    );
     return;
   } finally {
-    el.mapBusy.hidden = true;
+    if (request === generation) {
+      el.mapBusy.hidden = true;
+      restoring = false;
+    }
   }
-  if (!restorePath()) refresh();
+  if (!shared || !restorePath()) draw();
 }
 
-window.addEventListener("hashchange", restorePath);
+window.addEventListener("hashchange", () => void initialize(true));
 
 function restorePath(): boolean {
   const shared = sharedPath(location.hash);
-  if (!state.dataset || !shared) return false;
+  if (!shared) return false;
   const group = state.allGroups.find((candidate) => candidate.id === shared.id);
   if (!group) {
     refresh();
@@ -193,11 +224,14 @@ function restorePath(): boolean {
 }
 
 function refresh(): void {
-  if (!state.dataset) {
+  if (restoring) return;
+  if (active !== JSON.stringify(regionsFor(map.bounds)) || !el.mapBusy.hidden) {
     void initialize();
     return;
   }
-
+  draw();
+}
+function draw(): void {
   const bounds = map.bounds;
   const meetsMinimum = (group: Group) => group.lengthM >= state.minLengthM;
   if (map.zoom < MIN_ZOOM_FOR_RESULTS) {
@@ -355,7 +389,7 @@ function setStatus(
     button.type = "button";
     button.className = "retry";
     button.textContent = "Erneut versuchen";
-    button.addEventListener("click", () => void initialize());
+    button.addEventListener("click", () => void initialize(!!sharedPath(location.hash)));
     el.status.append(" ", button);
   }
 }
@@ -372,7 +406,7 @@ function emptyReason(): string {
   if (state.groups.length > 0) {
     return "Keine Treffer über der Mindestlänge. Mindestlänge verringern.";
   }
-  if (state.dataset && !isCovered(state.dataset, map.center)) {
+  if (!state.datasets.some((dataset) => isCovered(dataset, map.center))) {
     // Outside the dataset's region there is nothing to say about boardwalks, so
     // "none here" would claim more than we know.
     return "Dieser Bereich liegt außerhalb des Datengebiets.";

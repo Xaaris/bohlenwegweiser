@@ -93,3 +93,18 @@ describe("loadDataset", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+it("selects only available regions intersecting the viewport", async () => {
+  const { regionsFor } = await import("../src/dataset.js");
+  const europe = regionsFor({ minLat: 51, maxLat: 52, minLon: 9, maxLon: 10 });
+  expect(europe.some((url) => url.startsWith("boardwalks.json?v="))).toBe(true);
+  expect(regionsFor({ minLat: 86, maxLat: 87, minLon: 0, maxLon: 1 })).toEqual([]);
+});
+
+it("caches each file and version independently", async () => {
+  const fetchMock = vi.fn(async () => datasetResponse());
+  vi.stubGlobal("fetch", fetchMock);
+  const { loadDataset } = await import("../src/dataset.js");
+  await Promise.all(["a?v=1", "b?v=1", "a?v=1", "a?v=2"].map((url) => loadDataset(url)));
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});

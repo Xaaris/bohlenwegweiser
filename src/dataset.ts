@@ -8,7 +8,8 @@
  */
 
 import { DATASET_URL } from "./config.js";
-import type { Point, RawWay } from "./types.js";
+import regions from "./regions.json";
+import type { Bounds, Point, RawWay } from "./types.js";
 
 /** An error with a message that is safe and useful to show the user. */
 export class SearchError extends Error {
@@ -49,26 +50,40 @@ export type Dataset = {
 };
 
 /** Shared so a second search reuses the first load instead of fetching again. */
-let pending: Promise<Dataset> | null = null;
+const pending = new Map<string, Promise<Dataset>>();
 
-/**
- * Loads the dataset, at most once per page.
- *
- * Concurrent callers share one request; a failed load is forgotten so a retry
- * can try again.
- */
-export function loadDataset(): Promise<Dataset> {
-  pending ??= fetchDataset().catch((error: unknown) => {
-    pending = null;
-    throw error;
-  });
-  return pending;
+export function regionsFor(bounds?: Bounds) {
+  return regions
+    .filter(
+      (region) =>
+        !bounds ||
+        (region.boxes as Dataset["bbox"][]).some(
+          (box) =>
+            box[0] <= bounds.maxLat &&
+            box[2] >= bounds.minLat &&
+            box[1] <= bounds.maxLon &&
+            box[3] >= bounds.minLon,
+        ),
+    )
+    .map((region) => region.file + "?v=" + encodeURIComponent(region.osmBase));
 }
 
-async function fetchDataset(): Promise<Dataset> {
+export function loadDataset(url = DATASET_URL): Promise<Dataset> {
+  let request = pending.get(url);
+  if (!request) {
+    request = fetchDataset(url).catch((error: unknown) => {
+      pending.delete(url);
+      throw error;
+    });
+    pending.set(url, request);
+  }
+  return request;
+}
+
+async function fetchDataset(url: string): Promise<Dataset> {
   let response: Response;
   try {
-    response = await fetch(DATASET_URL);
+    response = await fetch(url);
   } catch {
     throw new SearchError("Die Wegedaten konnten nicht geladen werden.", true);
   }
