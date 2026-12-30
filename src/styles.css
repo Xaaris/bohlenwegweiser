@@ -1,26 +1,16 @@
-/* Palette taken from the logo, whose dominant colour is the wood brown #532d14.
- *
- * Contrast measured against WCAG AA: heading 13.1:1, status text 5.6:1, card
- * titles 17.5:1, every badge above 4.5:1. The kind pills carry white text and
- * measure 11.98:1 (Bohlenweg), 8.48:1 (Holzweg), 5.91:1 (Holztreppe), 5.65:1
- * (Holzbrücke) and 4.98:1 (Steg). */
-
 :root {
-  --ink: #201810;
-  --muted: #6b5d4f;
+  --ink: #202b25;
+  --muted: #59665f;
   --panel: #fff;
-  --paper: #f5efe7;
-  --line: #e0d3c2;
+  --paper: #faf9f6;
+  --line: #dfe5df;
   --bark: #532d14;
   --bark-dark: #3d1f0c;
-  /* Links: a lighter brown from the same family. Teal was the only cool colour
-   * in the palette and drew more attention than an attribution link deserves.
-   * Contrast 8.5:1 on a card, 7.4:1 on the tinted header. */
-  --link: #6b4423;
-  /* Dark enough for white text to clear 4.5:1 on it. */
-  --amber: #8a5a10;
+  --link: #236043;
+  --forest: #246244;
   --teal: #197278;
   --rust: #a44a3f;
+  --selection: #ce5726;
 }
 
 * {
@@ -106,7 +96,7 @@ select {
 }
 
 button {
-  min-height: 40px;
+  min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0 14px;
@@ -125,24 +115,31 @@ button:hover:not(:disabled) {
   background: var(--paper);
 }
 
-/* The one call to action on screen at a time, in the logo brown. */
 button.primary {
-  border-color: var(--bark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-color: var(--forest);
   color: #fff;
-  background: var(--bark);
-  font-weight: 700;
+  background: var(--forest);
+  font-weight: 650;
+  font-size: 0.94rem;
+  transition: background-color 150ms;
 }
 
 button.primary:hover:not(:disabled) {
-  border-color: var(--bark-dark);
-  background: var(--bark-dark);
+  border-color: #184932;
+  background: #184932;
 }
 
 select {
-  min-height: 40px;
+  min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 0 8px;
+  padding: 0 10px;
+  font-weight: 600;
+  font-size: 1rem;
   color: var(--ink);
   background: var(--panel);
 }
@@ -158,6 +155,7 @@ select {
   align-items: center;
   gap: 10px;
   padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
 }
 
 .controls label {
@@ -173,9 +171,6 @@ select {
 /* Status line */
 
 .status {
-  /* Two lines reserved, so the header keeps its height while the message
-   * switches between a one-line count and a wrapped hint on every pan. */
-  min-height: calc(2 * 1.35em);
   margin: 0;
   color: var(--muted);
   font-size: 0.88rem;
@@ -212,16 +207,18 @@ select {
 .results {
   display: grid;
   align-content: start;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  overscroll-behavior: contain;
   min-height: 0;
   flex: 1;
   overflow-y: auto;
   margin: 0;
-  padding: 14px;
+  padding: 0;
   list-style: none;
 }
 
 .empty {
+  margin: 14px;
   border: 1px dashed var(--line);
   border-radius: 8px;
   padding: 18px;
@@ -231,6 +228,7 @@ select {
 
 /* Shown while zoomed out, in place of a list. */
 .intro {
+  margin: 14px;
   border-radius: 10px;
   padding: 18px;
   background: var(--paper);
@@ -255,33 +253,29 @@ select {
  * for three and a half cards on a laptop screen. */
 .card {
   position: relative;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
+  border-bottom: 1px solid var(--line);
 }
 
-.card:hover,
-.card.selected {
-  border-color: var(--bark);
+.card:hover {
+  background: #f3f8f4;
 }
 
 .card.selected {
-  background: #fbf6f0;
-  box-shadow: inset 4px 0 0 var(--bark);
+  background: #fff3e7;
+  box-shadow: inset 4px 0 0 var(--selection);
 }
 
 .card-body {
   display: block;
   width: 100%;
   border: 0;
-  border-radius: 8px;
-  padding: 12px 14px;
+  border-radius: 0;
+  padding: 14px 20px;
   background: none;
   text-align: left;
+  outline-offset: -3px;
 }
 
-/* Hover is shown by the card's border; the button's own hover fill would only
- * cover part of it. */
 .card-body:hover:not(:disabled) {
   background: none;
 }
@@ -294,14 +288,15 @@ select {
 }
 
 .card-title {
+  overflow-wrap: anywhere;
   font-weight: 700;
   line-height: 1.25;
 }
 
 .card-length {
   white-space: nowrap;
-  color: var(--bark);
-  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 /* Right padding keeps wrapped pills clear of the link. */
@@ -314,54 +309,34 @@ select {
 }
 
 .pill {
-  border-radius: 999px;
+  border-radius: 6px;
   padding: 4px 8px;
-  background: var(--paper);
+  color: #265938;
+  background: #e5f1e5;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
 }
 
-/* One colour per kind, and the only place kind is encoded as colour. It works
- * here because the colour sits next to its own label, so it reads as a grouping
- * cue rather than a code; on the map there is no legend, so lines are all one
- * brown.
- *
- * Boardwalks and piers get the strong browns; bridges and stairs the cooler and
- * lighter tones, being short structures rather than a walk. */
-.pill.boardwalk {
-  color: #fff;
-  background: var(--bark);
-}
-
+.pill.bridge,
 .pill.pier {
-  color: #fff;
-  background: #8a6a3f;
-}
-
-.pill.path {
-  color: #fff;
-  background: var(--link);
-}
-
-.pill.bridge {
-  color: #fff;
-  background: var(--teal);
+  color: #235963;
+  background: #e3f1f3;
 }
 
 .pill.steps {
-  color: #fff;
-  background: var(--amber);
+  color: #714820;
+  background: #f7ecdb;
 }
 
 /* Sits on the pill row, bottom right; its box matches a pill's height so the
  * two line up. */
 .card-link {
   position: absolute;
-  right: 10px;
-  bottom: 12px;
+  right: 12px;
+  bottom: 6px;
   border-radius: 6px;
-  padding: 4px 6px;
+  padding: 12px 8px;
   color: var(--link);
   font-size: 0.78rem;
   font-weight: 700;
@@ -398,6 +373,19 @@ select {
   height: 100%;
   /* Leaflet sets Helvetica on its controls and tooltips; match the app. */
   font-family: inherit;
+}
+
+#map .leaflet-control-attribution {
+  padding: 2px 6px;
+  border-top-left-radius: 5px;
+  background: rgb(255 255 255 / 90%);
+  font-size: 0.65rem;
+  line-height: 1.35;
+  color: #394840;
+}
+
+#map .leaflet-control-attribution a {
+  color: #245c49;
 }
 
 /* Leaflet's controls restyled to match the app's buttons. The id selector is
@@ -489,30 +477,24 @@ select {
   border: 2px solid #fff;
   border-radius: 50%;
   color: #fff;
-  background: var(--bark);
-  box-shadow: 0 1px 4px rgba(23, 32, 24, 0.35);
-  font-size: 0.78rem;
+  background: var(--forest);
+  box-shadow: 0 2px 6px rgb(18 56 34 / 22%);
+  font-size: 0.72rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
 }
 
-/* Tiers by order of magnitude, light to dark within the wood browns. White text
- * measures 4.98:1, 8.48:1 and 15:1 on them. */
 .cluster.small {
-  background: #8a6a3f;
+  background: #417b57;
 }
-
-.cluster.medium {
-  background: var(--link);
-}
-
 .cluster.large {
-  background: var(--bark-dark);
+  background: #174e38;
 }
 
-.cluster:hover {
-  box-shadow: 0 0 0 3px rgba(83, 45, 20, 0.3);
+.cluster:hover,
+.cluster:focus-visible {
+  box-shadow: 0 0 0 4px rgb(36 98 68 / 24%);
 }
 
 /* Says why the base map is blank. Top, not centred, because the
@@ -574,12 +556,16 @@ select {
     right: 0;
     bottom: 0;
     left: 0;
-    /* A bit over half at most, so the results sit in a good part of the map
-     * that stays visible; cards are short enough now to show several. */
-    max-height: 56dvh;
+    height: var(--drawer-height, 50dvh);
+    max-height: 100dvh;
+    transition: height 240ms cubic-bezier(0.2, 0.75, 0.25, 1);
     border-top: 1px solid var(--line);
     border-right: 0;
     box-shadow: 0 -6px 24px rgba(23, 32, 24, 0.16);
+  }
+
+  .panel.dragging {
+    transition: none;
   }
 
   /* A grab bar above the label, the usual cue that the sheet can be dragged.
@@ -593,49 +579,59 @@ select {
     justify-content: center;
     gap: 5px;
     width: 100%;
-    min-height: 0;
+    min-height: 44px;
     border: 0;
     border-radius: 0;
-    padding: 8px 0 4px;
-    background: var(--paper);
+    padding: 8px 0 5px;
+    background: white;
     color: var(--muted);
-    font-size: 0.7rem;
-    font-weight: 700;
+    font-size: 0.72rem;
+    font-weight: 600;
     touch-action: none;
+    user-select: none;
+    cursor: grab;
+    outline-offset: -3px;
   }
 
   .sheet-handle::before {
-    width: 36px;
+    width: 42px;
     height: 4px;
     border-radius: 2px;
-    background: #c9b8a3;
+    background: #abb9b0;
     content: "";
   }
 
-  .sheet-handle:hover:not(:disabled) {
-    background: var(--paper);
-  }
-
   .panel header {
-    padding: 4px 18px 12px;
+    border: 0;
+    background: white;
+    padding: 0 16px;
   }
 
   .panel h1 {
-    font-size: 1.35rem;
+    font-size: 1.2rem;
+    gap: 7px;
   }
 
-  /* On a phone the sheet's height already changes with the list, so reserving a
-   * second status line would only cost map. */
+  .panel h1 img {
+    width: 26px;
+    height: 26px;
+  }
   .status {
-    min-height: 0;
+    font-size: 0.82rem;
   }
 
   .controls {
-    padding: 12px 18px;
+    padding: 10px 16px;
   }
 
-  .results {
-    padding: 12px;
+  .card-body {
+    padding-inline: 16px;
+  }
+  .card-link {
+    right: 8px;
+  }
+  .results[inert] {
+    pointer-events: none;
   }
 
   /* The ODbL attribution is required but does not need to be permanently on
@@ -645,36 +641,9 @@ select {
     display: none;
   }
 
-  /* Collapsed: hide the list and the attribution, keeping the header and the
-   * controls reachable.
-   *
-   * Hiding content rather than sliding the sheet by a measured offset, because
-   * the panel's height changes with the result count and any stored offset would
-   * then be wrong. Keep this after the base selectors so Biome can verify the
-   * cascade without a descending-specificity warning. */
-  .panel.collapsed .results,
-  .panel.collapsed > footer {
-    display: none;
-  }
-
-  /* The title too: collapsed, the sheet should cost as little map as possible,
-   * and the status line is the part that carries information. */
-  .panel.collapsed h1 {
-    display: none;
-  }
-
-  .panel.collapsed header {
-    padding-bottom: 8px;
-  }
-
-  .panel.collapsed .controls {
-    padding-top: 8px;
-    padding-bottom: 10px;
-  }
-
   .results > .attribution {
     margin-top: 4px;
-    padding: 10px 4px 2px;
+    padding: 10px 16px 16px;
     color: var(--muted);
     font-size: 0.72rem;
     line-height: 1.45;
@@ -682,6 +651,34 @@ select {
 
   .results > .attribution a {
     color: var(--link);
+  }
+}
+
+@media (max-width: 360px) {
+  .controls {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .controls button {
+    padding-inline: 10px;
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-height: 760px) and (max-width: 820px) {
+  #map .leaflet-control-zoom {
+    display: flex;
+  }
+
+  #map .leaflet-control-zoom a {
+    border-bottom: none;
+    border-radius: 0;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 820px) {
+  .panel h1 {
+    display: none;
   }
 }
 

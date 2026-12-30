@@ -14,16 +14,12 @@ import {
   KIND_LABELS,
   parseWays,
 } from "./boardwalks.js";
-import {
-  DEFAULT_MIN_LENGTH_M,
-  MIN_LENGTH_M,
-  MIN_ZOOM_FOR_RESULTS,
-  SHEET_SWIPE_PX,
-} from "./config.js";
+import { DEFAULT_MIN_LENGTH_M, MIN_LENGTH_M, MIN_ZOOM_FOR_RESULTS } from "./config.js";
 import { type Dataset, isCovered, loadDataset, SearchError } from "./dataset.js";
 import { formatCount, formatDistance } from "./geo.js";
 import { BoardwalkMap } from "./map.js";
 import { listedGroups } from "./results.js";
+import { setupSheet } from "./sheet.js";
 import type { Group } from "./types.js";
 
 /** Everything the UI needs to know. */
@@ -60,7 +56,7 @@ const el = {
   mapWrap: bySelector<HTMLElement>(".map-wrap"),
   panel: bySelector<HTMLElement>(".panel"),
   sheetToggle: byId<HTMLButtonElement>("sheetToggle"),
-  sheetLabel: bySelector<HTMLElement>(".sheet-label"),
+
   footer: bySelector<HTMLElement>(".panel > footer"),
 };
 
@@ -80,7 +76,7 @@ const map = new BoardwalkMap("map", {
   onViewChange: () => void refresh(),
   onGroupClick: (id) => select(id, false),
   onClusterClick: (bounds) =>
-    map.fitTo(bounds, MIN_ZOOM_FOR_RESULTS + 1, hiddenMapHeight()),
+    map.fitTo(bounds, MIN_ZOOM_FOR_RESULTS + 1, sheet.prepareMapView()),
   // Only the base map is gone; the boardwalks are local and still drawn.
   onTileError: () => {
     el.tileHint.hidden = false;
@@ -89,39 +85,7 @@ const map = new BoardwalkMap("map", {
 
 el.locate.addEventListener("click", () => void locate());
 
-// A swipe on the handle opens or closes the sheet; a tap toggles it via click.
-// Both end in toggleSheet(), so collapsing still only switches a class.
-let swipeStartY: number | null = null;
-let swiped = false;
-
-el.sheetToggle.addEventListener("pointerdown", (event) => {
-  swipeStartY = event.clientY;
-  swiped = false;
-  el.sheetToggle.setPointerCapture(event.pointerId);
-});
-
-el.sheetToggle.addEventListener("pointerup", (event) => {
-  if (swipeStartY === null) return;
-  const dy = event.clientY - swipeStartY;
-  swipeStartY = null;
-  if (Math.abs(dy) < SHEET_SWIPE_PX) return;
-
-  swiped = true;
-  toggleSheet(dy > 0);
-});
-
-el.sheetToggle.addEventListener("pointercancel", () => {
-  swipeStartY = null;
-});
-
-el.sheetToggle.addEventListener("click", () => {
-  // The click that follows a swipe has already been handled.
-  if (swiped) {
-    swiped = false;
-    return;
-  }
-  toggleSheet();
-});
+const sheet = setupSheet(el.panel, el.sheetToggle, el.results);
 
 el.results.addEventListener("mouseleave", () => map.hover(null));
 
@@ -145,22 +109,6 @@ el.minLength.addEventListener("change", () => {
   applyFilter();
   reportCount();
 });
-
-/** Collapses the sheet to just its handle and header, or opens it again. */
-function toggleSheet(collapse = !isCollapsed()): void {
-  const panel = el.panel;
-  panel.classList.toggle("collapsed", collapse);
-  el.sheetToggle.setAttribute("aria-expanded", String(!collapse));
-  el.sheetLabel.textContent = collapse ? "Liste anzeigen" : "Liste einklappen";
-
-  // Leaflet needs to know the visible area changed, or clicks land in the wrong
-  // place after the sheet moves.
-  map.invalidateSize();
-}
-
-function isCollapsed(): boolean {
-  return el.panel.classList.contains("collapsed");
-}
 
 // Draw whatever is in the initial view.
 void refresh();
@@ -196,23 +144,13 @@ async function locate(): Promise<void> {
     map.moveTo(
       { lat: position.coords.latitude, lon: position.coords.longitude },
       Math.max(map.zoom, 13),
-      hiddenMapHeight(),
+      sheet.prepareMapView(),
     );
   } catch (error) {
     setStatus(locationErrorMessage(error), "error");
   } finally {
     setLocating(false);
   }
-}
-
-/**
- * How much of the map the bottom sheet covers, in pixels.
- *
- * Zero on wide screens, where the panel sits beside the map instead of over it.
- */
-function hiddenMapHeight(): number {
-  if (isCollapsed()) return 0;
-  return sheetHeight();
 }
 
 /** How much of the map the sheet overlaps right now, collapsed or not. */
@@ -320,10 +258,10 @@ function applyFilter(): void {
 
 function select(groupId: string, zoomTo: boolean): void {
   state.selectedId = groupId;
-  map.select(groupId, zoomTo, hiddenMapHeight());
+  map.select(groupId, zoomTo, zoomTo ? sheet.prepareMapView() : 0);
   render();
   if (!zoomTo) {
-    if (isNarrow() && isCollapsed()) toggleSheet(false);
+    sheet.showResults();
     el.results.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
   }
 }
@@ -495,7 +433,7 @@ function setStatus(
 function emptyReason(): string {
   if (state.clusteredTotal > 0) {
     const label = state.clusteredTotal === 1 ? "Weg" : "Wege";
-    return `${formatCount(state.clusteredTotal)} ${label} in dieser Ansicht. Hineinzoomen für Details.`;
+    return `${formatCount(state.clusteredTotal)} ${label} in dieser Ansicht.`;
   }
   if (state.groups.length > 0) {
     return "Keine Treffer über der Mindestlänge. Mindestlänge verringern.";

@@ -123,7 +123,7 @@ describe("BoardwalkMap container resizing", () => {
       map.select(group.id);
       map.hover(null);
       map.hover(group.id);
-      expect(lastStyle()).toMatchObject({ color: "#a44a3f" });
+      expect(lastStyle()).toMatchObject({ color: "#ce5726" });
     });
 
     it("fits selected groups above the mobile sheet", () => {

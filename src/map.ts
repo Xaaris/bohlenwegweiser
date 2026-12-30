@@ -40,7 +40,7 @@ const HOVER_STYLE: L.PolylineOptions = { color: "#532d14", weight: 8, opacity: 1
 
 /* Rust, the one colour outside the wood family, so a selection reads clearly
  * against every other line. */
-const SELECTED_STYLE: L.PolylineOptions = { color: "#a44a3f", weight: 7, opacity: 0.96 };
+const SELECTED_STYLE: L.PolylineOptions = { color: "#ce5726", weight: 7, opacity: 0.96 };
 
 /* A white outline under every line. Without it a 5 px brown line at zoom 9–11 was
  * a speck against the muted grey-green base map, and easy to lose next to roads.
@@ -100,6 +100,7 @@ export class BoardwalkMap {
     // 19, not the style's 20. Both serve tiles fine, but z20 is a 5 m scale bar:
     // one footpath, no boardwalk, and four tiles fetched for the view that 19
     // covered in one.
+    this.map.attributionControl?.setPrefix(false);
     const tiles = L.tileLayer(TILE_URL, {
       maxZoom: 19,
       attribution: TILE_ATTRIBUTION,
@@ -202,11 +203,11 @@ export class BoardwalkMap {
 
     for (const cluster of clusters) {
       // Diameter grows with the log of the count, so 1 and 3000 are both legible.
-      const size = Math.round(26 + 8 * Math.log10(cluster.count));
+      const size = Math.round(27 + 6 * Math.log10(cluster.count));
       const count = formatCount(cluster.count);
       const label = `${count} ${cluster.count === 1 ? "Weg" : "Wege"}`;
       const icon = L.divIcon({
-        // Darker with every order of magnitude, all in the wood browns, so the
+        // Darker with every order of magnitude, all in forest greens, so the
         // dense areas stand out at a glance as well as by size.
         className: `cluster ${clusterTier(cluster.count)}`,
         html: `<span>${count}</span>`,

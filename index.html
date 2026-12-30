@@ -28,8 +28,8 @@
 
       <aside class="panel">
         <!-- Only shown on narrow screens; see the media query in styles.css. -->
-        <button id="sheetToggle" class="sheet-handle" type="button" aria-expanded="true">
-          <span class="sheet-label">Liste einklappen</span>
+        <button id="sheetToggle" class="sheet-handle" type="button" aria-expanded="true" aria-controls="results">
+          <span class="sheet-label">Liste vergrößern</span>
         </button>
 
         <header>
@@ -46,7 +46,12 @@
         </header>
 
         <div class="controls">
-          <button id="locateButton" type="button">Mein Standort</button>
+          <button id="locateButton" class="primary" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/>
+              <path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>
+            </svg>
+            Mein Standort</button>
           <label>
             <span>ab</span>
             <select id="minLengthSelect">
