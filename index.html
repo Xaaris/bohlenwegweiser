@@ -26,9 +26,9 @@
         </div>
       </main>
 
-      <aside class="panel">
+      <aside id="panel" class="panel">
         <!-- Only shown on narrow screens; see the media query in styles.css. -->
-        <button id="sheetToggle" class="sheet-handle" type="button" aria-expanded="true" aria-controls="results">
+        <button id="sheetToggle" class="sheet-handle" type="button" aria-expanded="true" aria-controls="sheetContent">
           <span class="sheet-label">Liste vergrößern</span>
         </button>
 
@@ -64,19 +64,21 @@
           </label>
         </div>
 
-        <ol id="results" class="results"></ol>
+        <div id="sheetContent" class="sheet-content">
+          <ol id="results" class="results"></ol>
 
-        <footer>
-          Daten von
-          <a
-            href="https://www.openstreetmap.org/copyright"
-            target="_blank"
-            rel="noopener noreferrer"
-            >OpenStreetMap</a
-          >
-          (ODbL). Ob ein Weg wirklich ein Bohlenweg ist, wird anhand der OSM-Tags
-          geschätzt und kann falsch sein.
-        </footer>
+          <footer>
+            Daten von
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noopener noreferrer"
+              >OpenStreetMap</a
+            >
+            (ODbL). Ob ein Weg wirklich ein Bohlenweg ist, wird anhand der OSM-Tags
+            geschätzt und kann falsch sein.
+          </footer>
+        </div>
       </aside>
     </div>
 

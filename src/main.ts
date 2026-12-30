@@ -24,7 +24,6 @@ import type { Group } from "./types.js";
 
 /** Everything the UI needs to know. */
 const state = {
-  locating: false,
   minLengthM: DEFAULT_MIN_LENGTH_M,
   /** Loaded once, then reused for every redraw. */
   dataset: null as Dataset | null,
@@ -42,8 +41,6 @@ const state = {
   selectedId: null as string | null,
   /** Groups counted in the bubbles while zoomed out; 0 when zoomed in. */
   clusteredTotal: 0,
-  /** Lets a newer viewport invalidate the results of an older refresh. */
-  refreshRevision: 0,
 };
 
 const el = {
@@ -53,11 +50,9 @@ const el = {
   results: byId<HTMLOListElement>("results"),
   mapBusy: byId<HTMLDivElement>("mapBusy"),
   tileHint: byId<HTMLDivElement>("tileHint"),
-  mapWrap: bySelector<HTMLElement>(".map-wrap"),
-  panel: bySelector<HTMLElement>(".panel"),
+  panel: byId<HTMLElement>("panel"),
+  content: byId<HTMLElement>("sheetContent"),
   sheetToggle: byId<HTMLButtonElement>("sheetToggle"),
-
-  footer: bySelector<HTMLElement>(".panel > footer"),
 };
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -66,14 +61,10 @@ function byId<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
-function bySelector<T extends Element>(selector: string): T {
-  const found = document.querySelector<T>(selector);
-  if (!found) throw new Error(`Missing element ${selector}`);
-  return found;
-}
+const sheet = setupSheet(el.panel, el.sheetToggle, el.content);
 
 const map = new BoardwalkMap("map", {
-  onViewChange: () => void refresh(),
+  onViewChange: refresh,
   onGroupClick: (id) => select(id, false),
   onClusterClick: (bounds) =>
     map.fitTo(bounds, MIN_ZOOM_FOR_RESULTS + 1, sheet.prepareMapView()),
@@ -85,50 +76,26 @@ const map = new BoardwalkMap("map", {
 
 el.locate.addEventListener("click", () => void locate());
 
-const sheet = setupSheet(el.panel, el.sheetToggle, el.results);
-
 el.results.addEventListener("mouseleave", () => map.hover(null));
-
-// Leaflet's attribution and scale bar sit at the bottom of the map, which on
-// narrow screens is under the sheet. Observed rather than measured once, because
-// the sheet's height changes with the result count and when it collapses.
-if (typeof ResizeObserver !== "undefined") {
-  new ResizeObserver(() => {
-    el.mapWrap.style.setProperty("--sheet-height", `${sheetHeight()}px`);
-  }).observe(el.panel);
-}
 
 el.minLength.addEventListener("change", () => {
   // Clamped, because the dataset contains nothing shorter: the builder filtered
   // those out. A lower value here would just promise results that cannot exist.
   state.minLengthM = Math.max(MIN_LENGTH_M, Number(el.minLength.value));
-  if (map.zoom < MIN_ZOOM_FOR_RESULTS) {
-    void refresh();
-    return;
-  }
-  applyFilter();
-  reportCount();
+  refresh();
 });
 
-// Draw whatever is in the initial view.
-void refresh();
-
-function setLocating(busy: boolean): void {
-  state.locating = busy;
-  el.locate.disabled = busy;
-  const intro = el.results.querySelector<HTMLButtonElement>(".intro button");
-  if (intro) intro.disabled = busy;
-}
+void initialize();
 
 /** Asks the browser for the user's position and moves there. */
 async function locate(): Promise<void> {
-  if (state.locating) return;
+  if (el.locate.disabled) return;
   if (!navigator.geolocation) {
     setStatus("Dieser Browser kann den Standort nicht bestimmen.", "error");
     return;
   }
 
-  setLocating(true);
+  el.locate.disabled = true;
   setStatus("Warte auf Standortfreigabe …", "busy");
 
   try {
@@ -149,16 +116,8 @@ async function locate(): Promise<void> {
   } catch (error) {
     setStatus(locationErrorMessage(error), "error");
   } finally {
-    setLocating(false);
+    el.locate.disabled = false;
   }
-}
-
-/** How much of the map the sheet overlaps right now, collapsed or not. */
-function sheetHeight(): number {
-  if (!isNarrow()) return 0;
-
-  const covered = window.innerHeight - el.panel.getBoundingClientRect().top;
-  return Math.max(0, Math.round(covered));
 }
 
 /**
@@ -182,78 +141,56 @@ function locationErrorMessage(error: unknown): string {
   }
 }
 
-/**
- * Redraws for the current viewport.
- *
- * Called on every pan and zoom. The dataset is fetched and grouped on the first
- * call and both are kept, so a later call is only a box test per group —
- * measured under 1 ms for the previous Germany dataset.
- */
-async function refresh(): Promise<void> {
-  const revision = ++state.refreshRevision;
-
-  if (!state.dataset) {
-    el.mapBusy.hidden = false;
-    setStatus("Lade Wegedaten …", "busy");
-
-    try {
-      const dataset = await loadDataset();
-      if (revision !== state.refreshRevision) return;
-
-      // Grouped once, here, rather than per pan: a group built from only the
-      // ways on screen changed length as the map moved. 12 ms for all 15,283
-      // ways, inside the busy indicator, against 0.1 ms per pan afterwards.
-      // Both fields are set together so a failure leaves neither half-filled.
-      state.allGroups = groupWays(parseWays(dataset.ways));
-      state.dataset = dataset;
-    } catch (error) {
-      if (revision !== state.refreshRevision) return;
-
-      const message =
-        error instanceof SearchError ? error.message : "Die Suche ist fehlgeschlagen.";
-      setStatus(message, "error", error instanceof SearchError && error.retryable);
-      return;
-    } finally {
-      if (revision === state.refreshRevision) el.mapBusy.hidden = true;
-    }
+/** Load once, then draw the current viewport, including any changes during loading. */
+async function initialize(): Promise<void> {
+  if (!el.mapBusy.hidden) return;
+  el.mapBusy.hidden = false;
+  setStatus("Lade Wegedaten …", "busy");
+  try {
+    const dataset = await loadDataset();
+    state.allGroups = groupWays(parseWays(dataset.ways));
+    state.dataset = dataset;
+  } catch (error) {
+    const message =
+      error instanceof SearchError ? error.message : "Die Suche ist fehlgeschlagen.";
+    setStatus(message, "error", error instanceof SearchError && error.retryable);
+    return;
+  } finally {
+    el.mapBusy.hidden = true;
   }
+  refresh();
+}
 
-  if (map.zoom < MIN_ZOOM_FOR_RESULTS) {
-    // Counts instead of lines: drawing every way this far out stalls the UI (see
-    // MIN_ZOOM_FOR_RESULTS), and a count says more than a smear of overlapping lines.
-    const long = state.allGroups.filter((group) => group.lengthM >= state.minLengthM);
-    const clusters = clusterGroups(long, map.bounds, map.zoom);
-    state.clusteredTotal = clusters.reduce((sum, cluster) => sum + cluster.count, 0);
-    // Only an empty cluster view needs to distinguish filtered from absent paths.
-    state.groups = clusters.length ? [] : groupsInBounds(state.allGroups, map.bounds);
-    state.selectedId = null;
-    state.visible = [];
-    map.drawClusters(clusters);
-    render();
-    reportCount();
+function refresh(): void {
+  if (!state.dataset) {
+    void initialize();
     return;
   }
 
-  state.clusteredTotal = 0;
-  state.groups = groupsInBounds(state.allGroups, map.bounds);
-  applyFilter();
-  reportCount();
-}
-
-/** Applies the minimum-length filter and redraws. */
-function applyFilter(): void {
-  state.visible = state.groups.filter((group) => group.lengthM >= state.minLengthM);
-
-  // Forget a selection that is no longer on screen, whether the filter hid it or
-  // the map moved away from it.
-  if (!state.visible.some((group) => group.id === state.selectedId)) {
+  const bounds = map.bounds;
+  const meetsMinimum = (group: Group) => group.lengthM >= state.minLengthM;
+  if (map.zoom < MIN_ZOOM_FOR_RESULTS) {
+    // Counts instead of lines: drawing every way this far out stalls the UI (see
+    // MIN_ZOOM_FOR_RESULTS), and a count says more than a smear of overlapping lines.
+    const long = state.allGroups.filter(meetsMinimum);
+    const clusters = clusterGroups(long, bounds, map.zoom);
+    state.clusteredTotal = clusters.reduce((sum, cluster) => sum + cluster.count, 0);
+    // Only an empty cluster view needs to distinguish filtered from absent paths.
+    state.groups = clusters.length ? [] : groupsInBounds(state.allGroups, bounds);
     state.selectedId = null;
+    state.visible = [];
+    map.drawClusters(clusters);
+  } else {
+    state.clusteredTotal = 0;
+    state.groups = groupsInBounds(state.allGroups, bounds);
+    state.visible = state.groups.filter(meetsMinimum);
+    if (!state.visible.some((group) => group.id === state.selectedId))
+      state.selectedId = null;
+    map.draw(state.visible);
+    if (state.selectedId) map.select(state.selectedId);
   }
-
-  map.draw(state.visible);
-  // draw() rebuilt the layers, so the highlight has to be reapplied.
-  if (state.selectedId) map.select(state.selectedId);
   render();
+  reportCount();
 }
 
 function select(groupId: string, zoomTo: boolean): void {
@@ -272,7 +209,6 @@ function render(): void {
 
   if (state.clusteredTotal > 0) {
     el.results.append(introCard());
-    appendAttribution();
     return;
   }
 
@@ -281,13 +217,9 @@ function render(): void {
     empty.className = "empty";
     empty.textContent = emptyReason();
     el.results.append(empty);
-    appendAttribution();
     return;
   }
 
-  // Cap the list: dense areas at the minimum zoom yield hundreds of groups,
-  // which costs about 79 ms of layout for something nobody scrolls through. The
-  // map still draws all of them.
   const shown = listedGroups(state.visible, state.selectedId);
   for (const group of shown) el.results.append(resultCard(group));
 
@@ -297,8 +229,6 @@ function render(): void {
     more.textContent = `… und ${formatCount(state.visible.length - shown.length)} weitere. Hineinzoomen oder Mindestlänge erhöhen.`;
     el.results.append(more);
   }
-
-  appendAttribution();
 }
 
 /**
@@ -317,33 +247,8 @@ function introCard(): HTMLLIElement {
   text.textContent =
     "Die Zahlen auf der Karte zeigen, wie viele es in jeder Gegend gibt. Eine Zahl auswählen oder hineinzoomen, um die Wege zu sehen.";
 
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "primary";
-  button.disabled = state.locating;
-  button.textContent = "In meiner Nähe suchen";
-  button.addEventListener("click", () => void locate());
-
-  item.append(heading, text, button);
+  item.append(heading, text);
   return item;
-}
-
-/**
- * On narrow screens the ODbL attribution goes at the end of the list, so it stays
- * reachable without taking 77 px of a short panel.
- */
-function appendAttribution(): void {
-  if (!isNarrow()) return;
-
-  const item = document.createElement("li");
-  item.className = "attribution";
-  // Cloned so the desktop footer keeps working when the viewport widens again.
-  item.append(...el.footer.cloneNode(true).childNodes);
-  el.results.append(item);
-}
-
-function isNarrow(): boolean {
-  return window.matchMedia("(max-width: 820px)").matches;
 }
 
 /**
@@ -377,9 +282,6 @@ function resultCard(group: Group): HTMLLIElement {
 
   const meta = document.createElement("span");
   meta.className = "card-meta";
-  // One pill per kind the group is made of, longest first. Every map line is the
-  // same colour, so this is the only place the mix shows — which matters for the
-  // 1065 groups that really are two or more things.
   for (const kind of group.composition) {
     meta.append(span(`pill ${kind}`, KIND_LABELS[kind]));
   }
@@ -421,7 +323,7 @@ function setStatus(
     button.type = "button";
     button.className = "retry";
     button.textContent = "Erneut versuchen";
-    button.addEventListener("click", () => void refresh());
+    button.addEventListener("click", () => void initialize());
     el.status.append(" ", button);
   }
 }

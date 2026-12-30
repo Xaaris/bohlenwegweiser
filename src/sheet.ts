@@ -29,13 +29,15 @@ export function snapIndex(stops: number[], current: number, delta: number): numb
 export function setupSheet(
   panel: HTMLElement,
   handle: HTMLButtonElement,
-  list: HTMLElement,
+  content: HTMLElement,
 ) {
   const label = handle.querySelector(".sheet-label");
   const controls = panel.querySelector<HTMLElement>(".controls");
   const header = panel.querySelector("header");
   if (!label || !controls || !header) throw new Error("Missing sheet controls");
-  const mobile = window.matchMedia("(max-width: 820px)");
+  const shell = panel.parentElement;
+  if (!shell) throw new Error("Missing sheet container");
+  const mobile = () => handle.offsetHeight > 0;
   let position = 1;
   let stops = sheetStops(window.innerHeight, 0);
   let drag: { id: number; y: number; height: number } | null = null;
@@ -43,8 +45,8 @@ export function setupSheet(
 
   const setPosition = (index: number) => {
     position = index;
-    panel.style.setProperty("--drawer-height", `${stops[index] ?? stops[1]}px`);
-    list.inert = mobile.matches && index === 0;
+    shell.style.setProperty("--drawer-height", `${stops[index] ?? stops[1]}px`);
+    content.inert = mobile() && index === 0;
     handle.setAttribute("aria-expanded", String(index !== 0));
     label.textContent =
       ["Liste anzeigen", "Liste vergrößern", "Liste einklappen"][index] ?? "";
@@ -80,19 +82,19 @@ export function setupSheet(
     const delta = drag.y - event.clientY;
     if (!moved && Math.abs(delta) < 5) return;
     moved = true;
-    panel.classList.add("dragging");
+    shell.classList.add("dragging");
     const height = Math.max(stops[0], Math.min(stops[2], drag.height + delta));
-    panel.style.setProperty("--drawer-height", `${height}px`);
+    shell.style.setProperty("--drawer-height", `${height}px`);
   });
-  function finish(event: PointerEvent) {
+  const finish = (event: PointerEvent) => {
     if (!drag || drag.id !== event.pointerId) return;
     const delta = drag.y - event.clientY;
     drag = null;
-    panel.classList.remove("dragging");
+    shell.classList.remove("dragging");
     setPosition(
       moved && event.type === "pointerup" ? snapIndex(stops, position, delta) : position,
     );
-  }
+  };
   handle.addEventListener("pointerup", finish);
   handle.addEventListener("lostpointercapture", finish);
   handle.addEventListener("pointercancel", finish);
@@ -108,11 +110,11 @@ export function setupSheet(
   });
   return {
     showResults() {
-      if (mobile.matches && position === 0) setPosition(1);
+      if (mobile() && position === 0) setPosition(1);
     },
     // Reopen enough map to show a selected path or location.
     prepareMapView() {
-      if (!mobile.matches) return 0;
+      if (!mobile()) return 0;
       if (position === 2) setPosition(1);
       return stops[position] ?? 0;
     },

@@ -21,19 +21,7 @@ import { CLUSTER_CELL_PX, MIN_KIND_SHARE } from "./config.js";
 import { boundsOf, boundsOverlap, lineLength } from "./geo.js";
 import type { Bounds, Cluster, Group, Kind, RawWay, Tags, Way } from "./types.js";
 
-/**
- * What kind of wooden structure a way is.
- *
- * The dataset is not all boardwalks: 5070 of 15,728 ways are wooden bridges and
- * 1861 are wooden stairs. `surface=wood` cannot tell them apart, because it is
- * near-universal in every kind (100% of bridges, 100% of steps, 97% of piers).
- * `highway` and `bridge` can, and both are already in the file.
- *
- * Order matters. `man_made=pier` wins over any bridge tag: 163 ways carry both,
- * and a jetty that happens to be built as a bridge is still a jetty — "Steg" is
- * the more useful word for it. Otherwise an explicit `bridge=boardwalk` beats
- * the geometry-led guesses below it.
- */
+/** A pier can also carry bridge tags. Prefer its more specific use. */
 export function kindOf(tags: Tags): Kind {
   if (tags.man_made === "pier") return "pier";
   if (tags.bridge === "boardwalk") return "boardwalk";
@@ -95,7 +83,7 @@ export function groupWays(ways: Way[]): Group[] {
  * Groups whose extent overlaps the given box.
  *
  * A box test on the finished group, so panning cannot change a group's length or
- * break it in two. 0.1 ms per pan over the whole country.
+ * break it in two.
  */
 export function groupsInBounds(groups: Group[], bounds: Bounds): Group[] {
   return groups.filter((group) => boundsOverlap(group.bounds, bounds));

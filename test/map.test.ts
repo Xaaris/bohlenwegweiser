@@ -126,6 +126,23 @@ describe("BoardwalkMap container resizing", () => {
       expect(lastStyle()).toMatchObject({ color: "#ce5726" });
     });
 
+    it("only restyles the previous and next selections", () => {
+      vi.stubGlobal("document", { createElement: vi.fn(() => ({ textContent: "" })) });
+      const map = createMap();
+      map.draw([group, { ...group, id: "2" }, { ...group, id: "3" }]);
+      map.select("1");
+      expect(leaflet.line.setStyle).toHaveBeenCalledTimes(1);
+      map.select("2");
+      expect(leaflet.line.setStyle).toHaveBeenCalledTimes(3);
+      expect(leaflet.line.setStyle).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ weight: 5 }),
+      );
+      expect(leaflet.line.setStyle).toHaveBeenLastCalledWith(
+        expect.objectContaining({ color: "#ce5726" }),
+      );
+    });
+
     it("fits selected groups above the mobile sheet", () => {
       vi.stubGlobal("document", { createElement: vi.fn(() => ({ textContent: "" })) });
       const map = createMap();

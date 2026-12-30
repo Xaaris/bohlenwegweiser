@@ -196,13 +196,13 @@ select {
   text-decoration: underline;
 }
 
-/* Result list.
- *
- * The one part of the panel allowed to shrink and scroll; the header, controls
- * and footer have flex-shrink: 0, or a long list squeezed the sheet handle.
- *
- * `align-content: start` keeps rows at their natural height; without it the grid
- * shares out the leftover space and stretches a lone card to fill the panel. */
+/* Desktop keeps the footer fixed while results scroll. */
+.sheet-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
 
 .results {
   display: grid;
@@ -242,15 +242,12 @@ select {
 }
 
 .intro p {
-  margin: 0 0 14px;
+  margin: 0;
   color: var(--muted);
   font-size: 0.9rem;
   line-height: 1.45;
 }
 
-/* Two rows: name and length, then the kinds with the OSM link beside them. The
- * raw OSM tags used to fill a third row and made each card 172 px tall, enough
- * for three and a half cards on a laptop screen. */
 .card {
   position: relative;
   border-bottom: 1px solid var(--line);
@@ -528,6 +525,7 @@ select {
 
 @media (max-width: 820px) {
   .shell {
+    --drawer-motion: 240ms cubic-bezier(0.2, 0.75, 0.25, 1);
     display: block;
     height: 100dvh;
   }
@@ -537,11 +535,10 @@ select {
     inset: 0;
   }
 
-  /* Leaflet's attribution and scale bar would otherwise sit under the sheet and,
-   * with Leaflet's z-index of 1000, on top of its controls. main.ts keeps
-   * --sheet-height in step with the sheet through a ResizeObserver. */
+  /* Move the map credits and drawer together, including during a drag. */
   #map .leaflet-bottom {
-    bottom: var(--sheet-height, 0px);
+    bottom: var(--drawer-height, 50dvh);
+    transition: bottom var(--drawer-motion);
   }
 
   /* At phone width the attribution wraps across the whole map and covered all
@@ -558,14 +555,14 @@ select {
     left: 0;
     height: var(--drawer-height, 50dvh);
     max-height: 100dvh;
-    transition: height 240ms cubic-bezier(0.2, 0.75, 0.25, 1);
+    transition: height var(--drawer-motion);
     border-top: 1px solid var(--line);
     border-right: 0;
     box-shadow: 0 -6px 24px rgba(23, 32, 24, 0.16);
   }
 
-  .panel.dragging {
-    transition: none;
+  .shell.dragging {
+    --drawer-motion: 0s;
   }
 
   /* A grab bar above the label, the usual cue that the sheet can be dragged.
@@ -630,27 +627,20 @@ select {
   .card-link {
     right: 8px;
   }
-  .results[inert] {
-    pointer-events: none;
+  /* On mobile the footer scrolls with the results. */
+  .sheet-content {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
-  /* The ODbL attribution is required but does not need to be permanently on
-   * screen, where it would cost 77 px of a short panel. main.ts appends it to
-   * the end of the list instead. */
-  .panel > footer {
-    display: none;
+  .results {
+    overflow: visible;
   }
 
-  .results > .attribution {
-    margin-top: 4px;
+  .panel footer {
     padding: 10px 16px 16px;
-    color: var(--muted);
     font-size: 0.72rem;
-    line-height: 1.45;
-  }
-
-  .results > .attribution a {
-    color: var(--link);
   }
 }
 
@@ -683,7 +673,7 @@ select {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel {
-    transition: none;
+  .shell {
+    --drawer-motion: 0s;
   }
 }

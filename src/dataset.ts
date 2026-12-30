@@ -98,8 +98,7 @@ async function fetchDataset(): Promise<Dataset> {
     ways: file.ways.map(
       (w): RawWay => ({
         id: w.i,
-        // The builder omits `c` when it equals the way's own id, which is the
-        // common case: 8357 of 15,283 ways start their own group.
+        // The builder omits the group ID when it matches the way ID.
         groupId: w.c ?? w.i,
         tags: { ...w.t, ...(w.n ? { name: w.n } : {}) },
         points: w.g.map(([lat, lon]) => ({ lat, lon })),

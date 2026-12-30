@@ -45,27 +45,10 @@ export const DEFAULT_MIN_LENGTH_M = 50;
  */
 export const MIN_LENGTH_M = 25;
 
-/**
- * Below this zoom level individual paths are not drawn; counts per grid cell are.
- *
- * Measured over Hamburg, the densest area, drawing every way in view:
- *
- *   zoom 10:  291 lines, no blocking
- *   zoom  9:  741 lines, no blocking
- *   zoom  8: 2559 lines, an 87 ms task that stalls the UI
- *
- * So 9 is the lowest level that still pans smoothly. Further out the lines also
- * overlap into noise, which makes them useless to look at anyway.
- */
+/** Cluster at low zoom to avoid drawing thousands of overlapping paths. */
 export const MIN_ZOOM_FOR_RESULTS = 9;
 
-/**
- * Side of a count-bubble grid cell on screen, in pixels.
- *
- * Cells are fixed in screen size, so their geographic size halves with every zoom
- * level and the number of bubbles in view stays roughly constant. Bubbles top out
- * at about 55 px, so neighbours cannot overlap, and Europe stays around 40 bubbles.
- */
+/** Keep the cluster grid a fixed size in screen pixels at every zoom. */
 export const CLUSTER_CELL_PX = 110;
 
 /**
@@ -74,23 +57,10 @@ export const CLUSTER_CELL_PX = 110;
  */
 export const MAX_LIST_ITEMS = 50;
 
-/**
- * Smallest share of a group's length a kind needs before the card names it.
- *
- * A fifth of groups mix kinds, but usually trivially: the median minority stretch
- * is 10.7 m, and in 32% of mixed groups the minority is under 10% of the length.
- * A "Holztreppe" pill for 7 m of steps onto a 400 m boardwalk is noise. At 10% the
- * groups that keep a second pill are the ones where it means something — Pietzmoor
- * is two fifths wooden bridge, Seebrücke Lubmin nearly a quarter pier.
- */
+/** Omit minor stretches from the list of path types on a card. */
 export const MIN_KIND_SHARE = 0.1;
 
-/**
- * How far a drag on the sheet handle has to travel to count as a swipe.
- *
- * Anything shorter is treated as a tap and toggles via the click handler, so a
- * shaky tap is not read as a swipe in the wrong direction.
- */
+/** Minimum drag that advances a stop even before reaching its midpoint. */
 export const SHEET_SWIPE_PX = 30;
 
 /**

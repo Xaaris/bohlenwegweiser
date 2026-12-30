@@ -160,11 +160,6 @@ export class BoardwalkMap {
     };
   }
 
-  /** Tells Leaflet the container size changed, e.g. after the sheet moved. */
-  invalidateSize(): void {
-    this.map.invalidateSize();
-  }
-
   /**
    * Moves the view; the resulting moveend triggers a redraw.
    *
@@ -269,8 +264,10 @@ export class BoardwalkMap {
 
   /** Highlights one group, optionally zooming to it. */
   select(groupId: string | null, zoomTo = false, offsetY = 0): void {
+    const previous = this.selectedId;
     this.selectedId = groupId;
-    for (const id of this.lines.keys()) this.restyle(id);
+    if (previous && previous !== groupId) this.restyle(previous);
+    if (groupId) this.restyle(groupId);
 
     const selected = groupId ? this.lines.get(groupId) : undefined;
     if (selected && zoomTo) this.fitTo(selected.group.bounds, 16, offsetY);
