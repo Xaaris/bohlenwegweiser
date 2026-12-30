@@ -109,6 +109,9 @@ export function setupSheet(
     event.preventDefault();
   });
   return {
+    coveredHeight() {
+      return mobile() ? (stops[position] ?? 0) : 0;
+    },
     showResults() {
       if (mobile() && position === 0) setPosition(1);
     },

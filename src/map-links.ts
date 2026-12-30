@@ -35,7 +35,7 @@ export function mapLinks(group: Pick<Group, "ways" | "title">) {
   ] as const;
 }
 
-export function openMapLinks(group: Group, trigger: HTMLElement) {
+export function openMapLinks(group: Group, trigger: HTMLElement, shareUrl: string) {
   const dialog = document.createElement("dialog");
   dialog.className = "map-links";
   dialog.setAttribute("aria-label", `${group.title} öffnen in`);
@@ -49,6 +49,26 @@ export function openMapLinks(group: Group, trigger: HTMLElement) {
     link.addEventListener("click", () => dialog.close());
     dialog.append(link);
   }
+  const copy = document.createElement("button");
+  copy.className = "map-copy";
+  copy.textContent = "Link kopieren";
+  copy.setAttribute("aria-live", "polite");
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      copy.textContent = "Link kopiert ✓";
+      window.setTimeout(() => dialog.close(), 1200);
+    } catch {
+      const field = document.createElement("input");
+      field.className = "map-copy";
+      field.readOnly = true;
+      field.value = shareUrl;
+      field.setAttribute("aria-label", "Link zum manuellen Kopieren");
+      copy.replaceWith(field);
+      field.select();
+    }
+  });
+  dialog.append(copy);
   const cancel = document.createElement("button");
   cancel.className = "map-cancel";
   cancel.textContent = "Abbrechen";

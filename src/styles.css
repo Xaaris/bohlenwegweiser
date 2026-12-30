@@ -727,3 +727,10 @@ select {
     --drawer-motion: 0s;
   }
 }
+
+.map-copy {
+  width: 100%;
+  min-height: 44px;
+  margin-block: 6px;
+  color: var(--link);
+}

@@ -20,6 +20,7 @@ import { formatCount, formatDistance } from "./geo.js";
 import { BoardwalkMap } from "./map.js";
 import { openMapLinks } from "./map-links.js";
 import { listedGroups } from "./results.js";
+import { pathLink, sharedPath } from "./share.js";
 import { setupSheet } from "./sheet.js";
 import type { Group } from "./types.js";
 
@@ -159,7 +160,36 @@ async function initialize(): Promise<void> {
   } finally {
     el.mapBusy.hidden = true;
   }
+  if (!restorePath()) refresh();
+}
+
+window.addEventListener("hashchange", restorePath);
+
+function restorePath(): boolean {
+  const shared = sharedPath(location.hash);
+  if (!state.dataset || !shared) return false;
+  const group = state.allGroups.find((candidate) => candidate.id === shared.id);
+  if (!group) {
+    refresh();
+    setStatus("Der geteilte Weg ist nicht mehr verfügbar.", "error");
+    return true;
+  }
+  if (group.lengthM < state.minLengthM) {
+    state.minLengthM = MIN_LENGTH_M;
+    el.minLength.value = String(MIN_LENGTH_M);
+  }
+  sheet.showResults();
+  const offset = sheet.prepareMapView();
+  if (shared.view)
+    map.moveTo(shared.view.center, shared.view.zoom, offset, { animate: false });
+  // A narrower screen may no longer include a path near the edge of the view.
+  if (!shared.view || !map.inView(group.bounds, offset)) {
+    map.fitTo(group.bounds, 16, offset, { animate: false });
+  }
+  state.selectedId = group.id;
   refresh();
+  el.results.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+  return true;
 }
 
 function refresh(): void {
@@ -294,7 +324,13 @@ function resultCard(group: Group): HTMLLIElement {
   maps.textContent = "Öffnen in … ▾";
   maps.setAttribute("aria-label", `${group.title} öffnen in …`);
   maps.setAttribute("aria-haspopup", "dialog");
-  maps.addEventListener("click", () => openMapLinks(group, maps));
+  maps.addEventListener("click", () => {
+    const view =
+      state.selectedId === group.id
+        ? { center: map.visibleCenter(sheet.coveredHeight()), zoom: map.zoom }
+        : undefined;
+    openMapLinks(group, maps, pathLink(location.href, group.id, view));
+  });
   item.append(button, maps);
   return item;
 }

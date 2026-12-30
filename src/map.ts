@@ -166,11 +166,16 @@ export class BoardwalkMap {
    * `offsetY` is how much of the map is covered by the bottom sheet, so the
    * target lands in the visible part rather than behind it.
    */
-  moveTo(point: Point, zoom = this.map.getZoom(), offsetY = 0): void {
+  moveTo(
+    point: Point,
+    zoom = this.map.getZoom(),
+    offsetY = 0,
+    options: L.ZoomPanOptions = {},
+  ): void {
     const target = L.latLng(point.lat, point.lon);
 
     if (offsetY === 0) {
-      this.map.setView(target, zoom);
+      this.map.setView(target, zoom, options);
       return;
     }
 
@@ -179,15 +184,37 @@ export class BoardwalkMap {
       this.map.project(target, zoom).add([0, offsetY / 2]),
       zoom,
     );
-    this.map.setView(shifted, zoom);
+    this.map.setView(shifted, zoom, options);
   }
 
-  fitTo(bounds: Bounds, maxZoom = 15, offsetY = 0): void {
+  visibleCenter(offsetY: number): Point {
+    const center = this.map.getSize().subtract([0, offsetY]).divideBy(2);
+    const point = this.map.containerPointToLatLng(center);
+    return { lat: point.lat, lon: point.lng };
+  }
+
+  inView(bounds: Bounds, offsetY: number): boolean {
+    const size = this.map.getSize();
+    const visible = L.latLngBounds(
+      this.map.containerPointToLatLng([0, 0]),
+      this.map.containerPointToLatLng([size.x, size.y - offsetY]),
+    );
+    return visible.intersects([
+      [bounds.minLat, bounds.minLon],
+      [bounds.maxLat, bounds.maxLon],
+    ]);
+  }
+
+  fitTo(bounds: Bounds, maxZoom = 15, offsetY = 0, options: L.ZoomPanOptions = {}): void {
     this.map.fitBounds(
       L.latLngBounds([bounds.minLat, bounds.minLon], [bounds.maxLat, bounds.maxLon]).pad(
         0.1,
       ),
-      { maxZoom, paddingBottomRight: [0, offsetY] },
+      {
+        ...options,
+        maxZoom,
+        paddingBottomRight: [0, offsetY],
+      },
     );
   }
 
