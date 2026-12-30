@@ -16,7 +16,6 @@ import {
 } from "./boardwalks.js";
 import {
   DEFAULT_MIN_LENGTH_M,
-  MAX_LIST_ITEMS,
   MIN_LENGTH_M,
   MIN_ZOOM_FOR_RESULTS,
   SHEET_SWIPE_PX,
@@ -24,10 +23,12 @@ import {
 import { type Dataset, isCovered, loadDataset, SearchError } from "./dataset.js";
 import { formatCount, formatDistance } from "./geo.js";
 import { BoardwalkMap } from "./map.js";
+import { listedGroups } from "./results.js";
 import type { Group } from "./types.js";
 
 /** Everything the UI needs to know. */
 const state = {
+  locating: false,
   minLengthM: DEFAULT_MIN_LENGTH_M,
   /** Loaded once, then reused for every redraw. */
   dataset: null as Dataset | null,
@@ -164,14 +165,22 @@ function isCollapsed(): boolean {
 // Draw whatever is in the initial view.
 void refresh();
 
+function setLocating(busy: boolean): void {
+  state.locating = busy;
+  el.locate.disabled = busy;
+  const intro = el.results.querySelector<HTMLButtonElement>(".intro button");
+  if (intro) intro.disabled = busy;
+}
+
 /** Asks the browser for the user's position and moves there. */
 async function locate(): Promise<void> {
+  if (state.locating) return;
   if (!navigator.geolocation) {
     setStatus("Dieser Browser kann den Standort nicht bestimmen.", "error");
     return;
   }
 
-  el.locate.disabled = true;
+  setLocating(true);
   setStatus("Warte auf Standortfreigabe …", "busy");
 
   try {
@@ -192,7 +201,7 @@ async function locate(): Promise<void> {
   } catch (error) {
     setStatus(locationErrorMessage(error), "error");
   } finally {
-    el.locate.disabled = false;
+    setLocating(false);
   }
 }
 
@@ -277,7 +286,8 @@ async function refresh(): Promise<void> {
     const long = state.allGroups.filter((group) => group.lengthM >= state.minLengthM);
     const clusters = clusterGroups(long, map.bounds, map.zoom);
     state.clusteredTotal = clusters.reduce((sum, cluster) => sum + cluster.count, 0);
-    state.groups = [];
+    // Only an empty cluster view needs to distinguish filtered from absent paths.
+    state.groups = clusters.length ? [] : groupsInBounds(state.allGroups, map.bounds);
     state.selectedId = null;
     state.visible = [];
     map.drawClusters(clusters);
@@ -312,6 +322,10 @@ function select(groupId: string, zoomTo: boolean): void {
   state.selectedId = groupId;
   map.select(groupId, zoomTo, hiddenMapHeight());
   render();
+  if (!zoomTo) {
+    if (isNarrow() && isCollapsed()) toggleSheet(false);
+    el.results.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+  }
 }
 
 /** Renders the result list. */
@@ -336,7 +350,7 @@ function render(): void {
   // Cap the list: dense areas at the minimum zoom yield hundreds of groups,
   // which costs about 79 ms of layout for something nobody scrolls through. The
   // map still draws all of them.
-  const shown = state.visible.slice(0, MAX_LIST_ITEMS);
+  const shown = listedGroups(state.visible, state.selectedId);
   for (const group of shown) el.results.append(resultCard(group));
 
   if (state.visible.length > shown.length) {
@@ -368,6 +382,7 @@ function introCard(): HTMLLIElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "primary";
+  button.disabled = state.locating;
   button.textContent = "In meiner Nähe suchen";
   button.addEventListener("click", () => void locate());
 

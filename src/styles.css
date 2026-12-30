@@ -579,7 +579,6 @@ select {
     max-height: 56dvh;
     border-top: 1px solid var(--line);
     border-right: 0;
-    border-radius: 16px 16px 0 0;
     box-shadow: 0 -6px 24px rgba(23, 32, 24, 0.16);
   }
 
@@ -596,7 +595,7 @@ select {
     width: 100%;
     min-height: 0;
     border: 0;
-    border-radius: 16px 16px 0 0;
+    border-radius: 0;
     padding: 8px 0 4px;
     background: var(--paper);
     color: var(--muted);
