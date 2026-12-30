@@ -69,11 +69,6 @@ export function openMapLinks(group: Group, trigger: HTMLElement, shareUrl: strin
     }
   });
   dialog.append(copy);
-  const cancel = document.createElement("button");
-  cancel.className = "map-cancel";
-  cancel.textContent = "Abbrechen";
-  cancel.addEventListener("click", () => dialog.close());
-  dialog.append(cancel);
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });
